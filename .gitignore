@@ -31,7 +31,8 @@ uploads/*
 
 # Environment files with secrets
 .env
-.env.production
+.env.*
+!.env.example
 
 # Local generated state
 supabase/.temp/
