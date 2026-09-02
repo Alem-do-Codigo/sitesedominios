@@ -1,0 +1,89 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { LogOut, User, Settings, ChevronDown } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { Link, useNavigate } from 'react-router-dom';
+import { normalizeImageUrl } from '../utils/urlUtils';
+
+const UserMenu = ({ user, onLogout, hideAccountLink = false, roleLabelOverride }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const menuRef = useRef(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (menuRef.current && !menuRef.current.contains(event.target)) {
+                setIsOpen(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const getInitials = (name) => {
+        if (!name) return 'U';
+        return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+    };
+
+    return (
+        <div className="relative" ref={menuRef}>
+            <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 p-1.5 rounded-[5px] transition-colors outline-none focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/30"
+            >
+                <div className="text-right hidden md:block">
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{user?.full_name || 'Usuário'}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 capitalize">{roleLabelOverride || user?.plan_type || 'Plano Inicial'}</p>
+                </div>
+
+                <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 flex items-center justify-center overflow-hidden text-slate-600 dark:text-slate-300">
+                    {user?.avatar_url ? (
+                        <img src={normalizeImageUrl(user.avatar_url)} alt="Avatar" className="h-full w-full rounded-full object-cover" />
+                    ) : (
+                        getInitials(user?.full_name)
+                    )}
+                </div>
+
+                <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {isOpen && (
+                <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-800 rounded-[5px] shadow-lg border border-slate-100 dark:border-slate-700 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="px-4 py-3 border-b border-slate-50 dark:border-slate-700 md:hidden">
+                        <p className="text-sm font-medium text-slate-900 dark:text-white">{user?.full_name}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{user?.email}</p>
+                    </div>
+
+                    <div className="py-1">
+                        {!hideAccountLink && (
+                            <Link
+                                to="/settings"
+                                className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                                onClick={() => setIsOpen(false)}
+                            >
+                                <User size={16} />
+                                Minha Conta
+                            </Link>
+                        )}
+                    </div>
+
+                    <div className="border-t border-slate-100 dark:border-slate-700 my-1"></div>
+
+                    <div className="py-1">
+                        <button
+                            onClick={() => {
+                                setIsOpen(false);
+                                onLogout();
+                            }}
+                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                        >
+                            <LogOut size={16} />
+                            Sair
+                        </button>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default UserMenu;
