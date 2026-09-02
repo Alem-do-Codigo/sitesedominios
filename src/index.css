@@ -1,0 +1,47 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Montserrat:wght@400;600;700;800;900&display=swap');
+@import "tailwindcss";
+@config "../tailwind.config.js";
+:root {
+  --primary-color: var(--primary-color);
+  --primary-color-rgb: 27, 152, 224;
+}
+
+
+.ql-align-center {
+  text-align: center;
+}
+
+.ql-align-right {
+  text-align: right;
+}
+
+.ql-align-justify {
+  text-align: justify;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* Remove native spin buttons and flat backgrounds from number inputs */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none !important;
+  margin: 0 !important;
+  display: none !important;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield !important;
+}
+
+/* Browsers default <button> to `cursor: default`, not pointer — that's why some
+   icon buttons across the app (e.g. edit/delete icons) didn't show a hand cursor
+   even though they're clickable. Apply pointer everywhere except disabled buttons. */
+button:not(:disabled),
+[role="button"]:not(:disabled) {
+  cursor: pointer;
+}
