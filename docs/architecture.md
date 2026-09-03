@@ -1,0 +1,40 @@
+# Arquitectura Blokix v1
+
+## Componentes
+
+- **Painel:** React/Vite em Cloudflare Pages; usa apenas `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- **Dados:** Supabase Auth, Postgres com RLS, Storage privado no bucket fixo `uploads`, Edge Functions e Cron.
+- **Sites publicados:** um projecto Cloudflare Pages Direct Upload por site. O painel ocupa outro projecto. Rever este modelo aos 70 sites.
+- **Schema:** fonte declarativa em `supabase/schemas/*.sql`; migrations geradas/revistas e testes pgTAP em `supabase/tests/`.
+
+## Edge Functions
+
+Existem exactamente seis:
+
+1. `admin-invite` — convida um cliente e cria o seu projecto.
+2. `configure-domain` — cria/configura Pages, zona e domínios e devolve os nameservers.
+3. `publish-site` — gera e publica uma versão completa do site.
+4. `rollback-site` — repõe um deployment anterior válido do mesmo projecto.
+5. `submit-form` — valida e guarda submissões públicas.
+6. `publish-scheduled` — publica conteúdo vencido através do Cron autenticado.
+
+## Fluxo de publicação
+
+1. Validar acesso e adquirir o lock do projecto.
+2. Ler um snapshot consistente, gerar todos os ficheiros e validar limites.
+3. Calcular o hash do conteúdo; devolver o deployment existente se nada mudou.
+4. Garantir o projecto Pages e registar a tentativa.
+5. Pedir o `upload-token`, consultar `check-missing`, enviar os assets em falta para `upload`, confirmar com `upsert-hashes` e criar o `deployment` com o manifesto completo.
+6. Marcar sucesso ou falha sem expor a resposta do fornecedor e libertar o lock.
+
+Cada publicação é integral e atómica. Os limites v1 são 500 ficheiros, 5 MiB por ficheiro e 50 MiB no total. Os deployments guardam estado e permitem rollback; um rollback cria uma nova tentativa e só aceita um deployment bem-sucedido do mesmo projecto.
+
+## Domínios e formulários
+
+Um domínio começa em `pending_dns`, passa a `active` quando zona, apex e `www` estão activos, e fica em `error` se a configuração falhar. A troca dos nameservers no registrador é sempre humana.
+
+Os formulários públicos não recebem uma chave Supabase. `submit-form` valida origem e schema, rejeita o honeypot, limita o corpo a 64 KiB e aplica 10 pedidos por 10 minutos por formulário/origem anonimizada. Não aceita anexos.
+
+## Limites de âmbito
+
+O v1 não inclui Queue, Express, Vercel, Hostinger, FTP, MySQL, runtime Docker, loja, Stripe, anexos, email ou webhooks. Estes componentes só devem ser acrescentados perante uma necessidade medida e aprovada.
