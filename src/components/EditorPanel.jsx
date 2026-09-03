@@ -3,7 +3,7 @@ import RichTextEditor from './RichTextEditor';
 import React, { useState, useEffect, useContext, createContext, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import ColorInput from './ColorInput';
-import { Type, Image, Video, MousePointerClick, AlignLeft, AlignCenter, AlignRight, Box, Monitor, Layout, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Trash2, Plus, Grid, List, MapPin, AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignJustify, Columns, FileText, Settings, Sparkles, Palette, Search, Bold, Italic, Underline, Link, Upload, X, ShoppingBag, ChevronDown, ChevronRight, User, Rows } from 'lucide-react';
+import { Type, Image, Video, MousePointerClick, AlignLeft, AlignCenter, AlignRight, Box, Monitor, Smartphone, Layout, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Trash2, Plus, Grid, List, MapPin, AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignJustify, Columns, FileText, Settings, Sparkles, Palette, Search, Bold, Italic, Underline, Link, Upload, X, ChevronDown, ChevronRight, User, Rows } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { api } from '../lib/api';
 import { normalizeImageUrl } from '../utils/urlUtils';
@@ -580,18 +580,18 @@ const VisibilityControl = ({ visibility, onChange }) => {
     );
 };
 
-const MenuSelector = ({ value, onChange }) => {
+const MenuSelector = ({ value, onChange, projectId }) => {
     const [menus, setMenus] = useState([]);
     const [loading, setLoading] = useState(true);
 
     React.useEffect(() => {
         const fetchMenus = async () => {
-            const { data } = await api.from('menus').select('id, title').order('created_at', { ascending: false });
+            const { data } = await api.from('menus').select('id, title').eq('project_id', projectId).order('created_at', { ascending: false });
             if (data) setMenus(data);
             setLoading(false);
         };
         fetchMenus();
-    }, []);
+    }, [projectId]);
 
     if (loading) return <div className="text-xs text-slate-400">Carregando menus...</div>;
 
@@ -613,18 +613,18 @@ const MenuSelector = ({ value, onChange }) => {
     );
 };
 
-const FormSelector = ({ value, onChange }) => {
+const FormSelector = ({ value, onChange, projectId }) => {
     const [forms, setForms] = useState([]);
     const [loading, setLoading] = useState(true);
 
     React.useEffect(() => {
         const fetchForms = async () => {
-            const { data } = await api.from('forms').select('id, title').order('created_at', { ascending: false });
+            const { data } = await api.from('forms').select('id, title').eq('project_id', projectId).order('created_at', { ascending: false });
             if (data) setForms(data);
             setLoading(false);
         };
         fetchForms();
-    }, []);
+    }, [projectId]);
 
     if (loading) return <div className="text-xs text-slate-400">Carregando formul�rios...</div>;
 
@@ -753,23 +753,12 @@ const EditorPanel = ({ sections, setSections, activeSelection, setActiveSelectio
 
     let activeBlock = null;
     const [activeBlockTab, setActiveBlockTab] = useState('content');
-    const [categories, setCategories] = useState([]);
 
     useEffect(() => {
         if (activeSelection.type === 'block') {
             setActiveBlockTab('content');
         }
     }, [activeSelection.id]);
-
-    useEffect(() => {
-        if (activeBlock?.type === 'product-grid') {
-            const fetchCategories = async () => {
-                const { data } = await api.from('categories').select('id, name').eq('project_id', projectId);
-                if (data) setCategories(data);
-            };
-            fetchCategories();
-        }
-    }, [activeBlock?.type, projectId]);
 
     if (activeSelection.type === 'block' && activeSection) {
         activeBlock = findBlockById(activeSection.blocks, activeSelection.id);
@@ -991,8 +980,7 @@ const EditorPanel = ({ sections, setSections, activeSelection, setActiveSelectio
                                                 activeBlock.type === 'button' ? 'Bot�o' :
                                                     activeBlock.type === 'container' ? 'Container' :
                                                         activeBlock.type === 'form-widget' ? 'Formul�rio' :
-                                                            activeBlock.type === 'product-grid' ? 'Lista de Produtos' :
-                                                                activeBlock.type
+                                                            activeBlock.type
                                 ) : activeSection ? activeSection.title : 'Selecione algo'}
                             </span>
                         </div>
@@ -1007,8 +995,8 @@ const EditorPanel = ({ sections, setSections, activeSelection, setActiveSelectio
 
 
 
-                            {/* POST GRID / PRODUCT SPECIFIC LOGIC */}
-                            {(activeBlock.type === 'post-grid' || activeBlock.type === 'product-grid') ? (
+                            {/* POST GRID SPECIFIC LOGIC */}
+                            {activeBlock.type === 'post-grid' ? (
                                 <>
                                     {activeBlock.type === 'post-grid' && (
                                         <Section title="Configura��o do Grid" icon={<Settings className="w-4 h-4" />}>
@@ -1023,73 +1011,6 @@ const EditorPanel = ({ sections, setSections, activeSelection, setActiveSelectio
                                             </div>
                                             <div className="pt-2">
                                                 <Input label="Texto do Bot�o" value={activeBlock.content?.buttonText || 'Ler mais'} onChange={e => updateBlock('content', { ...activeBlock.content, buttonText: e.target.value })} />
-                                            </div>
-                                        </Section>
-                                    )}
-
-                                    {/* PRODUCT GRID SETTINGS */}
-                                    {activeBlock.type === 'product-grid' && (
-                                        <Section title="Configura��o da Vitrine" icon={<ShoppingBag className="w-4 h-4" />}>
-                                            <div className="space-y-4">
-                                                <div>
-                                                    <Label>Cole��o / Filtro</Label>
-                                                    <select
-                                                        value={activeBlock.content?.filter || 'all'}
-                                                        onChange={(e) => updateBlock('content', { ...activeBlock.content, filter: e.target.value })}
-                                                        className="w-full mt-1 p-2 bg-white border border-slate-200 rounded-[5px] text-sm text-slate-700 outline-none focus:border-blue-500"
-                                                    >
-                                                        <option value="all">Todos os Produtos</option>
-                                                        <option value="featured">Em Destaque</option>
-                                                        <optgroup label="Categorias">
-                                                            {categories.map(cat => (
-                                                                <option key={cat.id} value={cat.id}>{cat.name}</option>
-                                                            ))}
-                                                        </optgroup>
-                                                    </select>
-                                                </div>
-
-                                                <Range
-                                                    label="Colunas"
-                                                    value={activeBlock.content?.columns || 4}
-                                                    onChange={e => updateBlock('content', { ...activeBlock.content, columns: parseInt(e.target.value) })}
-                                                    min={1} max={4} step={1}
-                                                />
-
-                                                <Range
-                                                    label="Limite de Produtos"
-                                                    value={activeBlock.content?.limit || 12}
-                                                    onChange={e => updateBlock('content', { ...activeBlock.content, limit: parseInt(e.target.value) })}
-                                                    min={1} max={24} step={1}
-                                                />
-
-                                                <div className="pt-2 border-t border-slate-100">
-                                                    <Label>Exibi��o</Label>
-                                                    <label className="flex items-center gap-2 cursor-pointer mt-2">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={activeBlock.content?.showPrice !== false}
-                                                            onChange={e => updateBlock('content', { ...activeBlock.content, showPrice: e.target.checked })}
-                                                            className="rounded-[5px] border-slate-300 text-blue-600 focus:ring-blue-500"
-                                                        />
-                                                        <span className="text-sm text-slate-600">Mostrar Pre�o</span>
-                                                    </label>
-                                                </div>
-
-                                                <div className="pt-2">
-                                                    <Input
-                                                        label="Texto do Bot�o"
-                                                        value={activeBlock.content?.buttonText || 'Comprar'}
-                                                        onChange={e => updateBlock('content', { ...activeBlock.content, buttonText: e.target.value })}
-                                                    />
-                                                </div>
-
-                                                <div className="pt-2">
-                                                    <ColorPicker
-                                                        label="Cor do Bot�o"
-                                                        value={activeBlock.styles?.buttonColor || '#2563EB'}
-                                                        onChange={val => updateBlockStyles('buttonColor', val)}
-                                                    />
-                                                </div>
                                             </div>
                                         </Section>
                                     )}
@@ -1519,6 +1440,7 @@ const EditorPanel = ({ sections, setSections, activeSelection, setActiveSelectio
                                         <Section title="Conte�do" icon={<Type className="w-4 h-4" />} defaultOpen={true}>
                                             {activeBlock.type === 'menu-widget' ? (
                                                 <MenuSelector
+                                                    projectId={projectId}
                                                     value={activeBlock.content?.menuId}
                                                     onChange={(val) => updateBlock('content', { ...activeBlock.content, menuId: val })}
                                                 />
@@ -2002,6 +1924,7 @@ const EditorPanel = ({ sections, setSections, activeSelection, setActiveSelectio
                                         <>
                                             <Section title="Formul�rio" icon={<Settings className="w-4 h-4" />}>
                                                 <FormSelector
+                                                    projectId={projectId}
                                                     value={activeBlock.content?.formId}
                                                     onChange={(id) => updateBlock('content', { formId: id })}
                                                 />
@@ -2269,8 +2192,6 @@ const EditorPanel = ({ sections, setSections, activeSelection, setActiveSelectio
                                         <DraggableWidgetButton onClick={() => addBlock('form-widget')} type="form-widget" icon={FileText} label="Formul�rio" className="col-span-1 p-3 bg-slate-50 border border-slate-200 rounded-[5px] hover:border-blue-500 hover:shadow-sm transition-all flex flex-col items-center justify-center gap-2 group cursor-grab active:cursor-grabbing text-center" />
 
                                         <DraggableWidgetButton onClick={() => addBlock('post-grid')} type="post-grid" icon={Grid} label="Grid de Posts" className="col-span-1 p-3 bg-orange-50 border border-orange-100 rounded-[5px] hover:border-orange-300 hover:shadow-sm transition-all flex flex-col items-center justify-center gap-2 group cursor-grab active:cursor-grabbing text-center" />
-
-                                        <DraggableWidgetButton onClick={() => addBlock('product-grid')} type="product-grid" icon={ShoppingBag} label="Lista de Produtos" className="col-span-1 p-3 bg-blue-50 border border-blue-100 rounded-[5px] hover:border-blue-300 hover:shadow-sm transition-all flex flex-col items-center justify-center gap-2 group cursor-grab active:cursor-grabbing text-center" />
 
                                         <DraggableWidgetButton onClick={() => addBlock('customer-auth')} type="customer-auth" icon={User} label="�rea do Cliente" className="col-span-1 p-3 bg-emerald-50 border border-emerald-100 rounded-[5px] hover:border-emerald-300 hover:shadow-sm transition-all flex flex-col items-center justify-center gap-2 group cursor-grab active:cursor-grabbing text-center" />
                                     </div>

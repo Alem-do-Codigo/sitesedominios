@@ -336,34 +336,6 @@ const FormBuilder = () => {
                                 </div>
                             </div>
 
-                            <hr className="border-slate-100 dark:border-slate-700" />
-
-                            {/* Integrations */}
-                            <div className="space-y-4">
-                                <h3 className="text-sm font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider">Integrações</h3>
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">E-mail de Notificação</label>
-                                    <input
-                                        type="email"
-                                        placeholder="voce@exemplo.com"
-                                        value={settings.notifyEmail || ''}
-                                        onChange={(e) => setSettings({ ...settings, notifyEmail: e.target.value })}
-                                        className="w-full px-3 py-2 border border-slate-200 rounded-[5px] dark:bg-slate-900 dark:border-slate-700 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none"
-                                    />
-                                    <p className="text-xs text-slate-400 mt-1">Avisaremos este e-mail a cada nova resposta recebida.</p>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Webhook URL</label>
-                                    <input
-                                        type="url"
-                                        placeholder="https://hooks.zapier.com/..."
-                                        value={settings.webhookUrl || ''}
-                                        onChange={(e) => setSettings({ ...settings, webhookUrl: e.target.value })}
-                                        className="w-full px-3 py-2 border border-slate-200 rounded-[5px] dark:bg-slate-900 dark:border-slate-700 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none"
-                                    />
-                                    <p className="text-xs text-slate-400 mt-1">Enviaremos um POST com o JSON dos dados para esta URL após cada envio.</p>
-                                </div>
-                            </div>
                         </div>
 
                         <div className="p-6 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 flex justify-end">

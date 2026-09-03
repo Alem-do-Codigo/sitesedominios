@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: npm ci
+      - name: Edge typecheck
+        run: npm run typecheck:edge
+      - name: Tests
+        run: npm test
+      - run: npm run build
+      - name: ESLint baseline
+        shell: bash
+        run: |
+          npx eslint . --format json --output-file eslint-report.json || true
+          node -e "const r=require('./eslint-report.json');const e=r.reduce((n,x)=>n+x.errorCount,0);const w=r.reduce((n,x)=>n+x.warningCount,0);console.log({errors:e,warnings:w});if(e>105||w>15)process.exit(1)"
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase start
+      - run: supabase migration up --local
+      - run: supabase db lint --local
+      - run: supabase test db
+      - name: Declarative schema parity
+        shell: pwsh
+        run: |
+          $schemas = ((Get-ChildItem supabase/schemas/*.sql | Sort-Object Name | ForEach-Object { Get-Content -Raw $_.FullName }) -join "`n").Replace("`r`n", "`n").TrimEnd()
+          $baseline = (Get-Content -Raw supabase/migrations/20260902224928_baseline_cloudflare_supabase.sql).Replace("`r`n", "`n")
+          $baselineWithoutComment = ($baseline -split "`n", 2)[1].TrimEnd()
+          if ($schemas -cne $baselineWithoutComment) { throw 'supabase/schemas/*.sql divergiu da migration baseline' }

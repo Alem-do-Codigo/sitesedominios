@@ -1,4 +1,5 @@
 import React from 'react';
+import { sanitizePanelHtml } from '../utils/sanitizePanelHtml';
 
 const DynamicPostContent = ({ block, post }) => {
     const {
@@ -18,7 +19,7 @@ const DynamicPostContent = ({ block, post }) => {
         <div
             className="prose prose-slate max-w-none"
             style={{ textAlign, fontSize, color, fontFamily, lineHeight }}
-            dangerouslySetInnerHTML={{ __html: content }}
+            dangerouslySetInnerHTML={{ __html: sanitizePanelHtml(content) }}
         />
     );
 };

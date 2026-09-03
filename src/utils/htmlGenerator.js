@@ -1,5 +1,4 @@
 import { renderComponentHtml } from './componentRenderers.js';
-import { renderStoreCartRuntime } from './store/runtime.js';
 import { getFilenameFromUrl } from './urlUtils.js';
 import { resolveFontTokens, getRichTextContentCss } from './fontList.js';
 
@@ -50,11 +49,7 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
         return '<div style="padding: 50px; text-align: center;">Vazio</div>';
     }
 
-    const { currentPost, posts = [], products = [], popups = [] } = context;
-    // O ícone flutuante do carrinho só "fica online" se o módulo Loja Virtual do dono
-    // do projeto estiver ativo — ver storeModuleActive em publishService.js. Sem essa
-    // flag (chamador não a passou), o padrão é esconder, não mostrar.
-    const pageHasStore = !!context.storeModuleActive && Array.isArray(products) && products.length > 0;
+    const { currentPost, posts = [], popups = [] } = context;
 
     // Helper to extract fonts
     const extractFonts = (sections) => {
@@ -405,128 +400,6 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
                 content = `<div id="${block.id}" class="${visibilityClasses}" style="${commonStyle} text-align: center; color: #cbd5e1; padding: 2rem;">Sem posts recentes.</div>`;
             }
 
-        } else if (block.type === 'product-grid') {
-            const limit = block.content?.limit || 12;
-            const columns = block.content?.columns || 4;
-            const filter = block.content?.filter || 'all';
-            const showPrice = block.content?.showPrice !== false;
-            const buttonText = block.content?.buttonText || 'Comprar';
-
-            // Filter products
-            let gridProducts = products.filter(p => p.status === 'active');
-            if (filter !== 'all' && filter !== 'featured') {
-                gridProducts = gridProducts.filter(p => p.category_id === filter);
-            }
-            if (filter === 'featured') {
-                gridProducts = gridProducts.filter(p => p.featured);
-            }
-            gridProducts = gridProducts.slice(0, limit);
-
-            // Defaults
-            const s = (k, def) => block.styles?.[k] || def;
-            const ms = (k, def) => block.mobileStyles?.[k] || s(k, def);
-
-            const id = block.id;
-            const cls = `pg-${id}`;
-            const btnColor = block.styles?.buttonColor || '#2563EB';
-
-            // Desktop Styles
-            const desktopStyles = `
-                .${cls} { display: grid; grid-template-columns: repeat(${columns}, minmax(0, 1fr)); gap: 24px; }
-                .${cls} .pg-card { 
-                    display: flex; flex-direction: column; overflow: hidden; height: 100%;
-                    background-color: white; border: 1px solid #e2e8f0; border-radius: 12px;
-                    transition: transform 0.3s, box-shadow 0.3s;
-                }
-                .${cls} .pg-card:hover { transform: translateY(-4px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
-                .${cls} .pg-image-container {
-                    aspect-ratio: 1; width: 100%; position: relative; overflow: hidden; background-color: #f8fafc;
-                }
-                .${cls} .pg-image {
-                    width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s;
-                }
-                .${cls} .pg-card:hover .pg-image { transform: scale(1.05); }
-                .${cls} .pg-content { padding: 1rem; display: flex; flex-direction: column; flex: 1; }
-                .${cls} .pg-title {
-                    font-size: 1rem; font-weight: 500; color: #1e293b; margin: 0 0 0.5rem 0;
-                    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-                }
-                .${cls} .pg-footer { margin-top: auto; padding-top: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
-                .${cls} .pg-price-group { display: flex; flex-direction: column; }
-                .${cls} .pg-price { font-weight: 700; color: #0f172a; }
-                .${cls} .pg-price-promo { font-size: 0.75rem; color: #94a3b8; text-decoration: line-through; }
-                .${cls} .pg-btn {
-                    padding: 0.375rem 0.75rem; background-color: ${btnColor}; color: white; border-radius: 0.5rem;
-                    text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: opacity 0.2s;
-                }
-                .${cls} .pg-btn:hover { opacity: 0.9; }
-                .${cls} .pg-promo-badge {
-                    position: absolute; top: 0.5rem; left: 0.5rem; background-color: #ef4444; color: white;
-                    font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.5rem; border-radius: 9999px;
-                }
-            `;
-
-            // Mobile Styles
-            const mRules = `
-                .${cls} { grid-template-columns: 1fr !important; }
-            `;
-            mobileCSS += mRules;
-
-            const formatMoney = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
-            const attrEsc = (str) => String(str ?? '').replace(/"/g, '&quot;');
-            // Same per-store choice as store_virtual in componentRenderers.js — never mix
-            // the "Comprar" cart button with marketplace redirect links on the same product.
-            const isLojaMode = (context.storeSettings?.store_mode || 'vitrine') === 'loja';
-
-            const renderMarketplaceLinks = (p) => {
-                const links = typeof p.dimensions === 'string' ? JSON.parse(p.dimensions || '{}') : (p.dimensions || {});
-                const buttons = [];
-                if (links.mercadolivre) buttons.push(`<a href="${links.mercadolivre}" target="_blank" style="display:flex; align-items:center; justify-content:center; background:#FFE600; color:#2D3277; padding:8px; border-radius:8px; font-size:12px; font-weight:700; text-decoration:none; margin-bottom:6px;">Mercado Livre</a>`);
-                if (links.shopee) buttons.push(`<a href="${links.shopee}" target="_blank" style="display:flex; align-items:center; justify-content:center; background:#EE4D2D; color:#fff; padding:8px; border-radius:8px; font-size:12px; font-weight:700; text-decoration:none; margin-bottom:6px;">Shopee</a>`);
-                if (links.aliexpress) buttons.push(`<a href="${links.aliexpress}" target="_blank" style="display:flex; align-items:center; justify-content:center; background:#FF4747; color:#fff; padding:8px; border-radius:8px; font-size:12px; font-weight:700; text-decoration:none; margin-bottom:6px;">AliExpress</a>`);
-                if (links.custom_link) buttons.push(`<a href="${links.custom_link}" target="_blank" style="display:flex; align-items:center; justify-content:center; background:#1e293b; color:#fff; padding:8px; border-radius:8px; font-size:12px; font-weight:700; text-decoration:none; margin-bottom:6px;">${links.custom_link_text || 'Ver mais'}</a>`);
-                if (buttons.length === 0) return '<div style="text-align:center; font-size:11px; color:#94a3b8; font-style:italic; padding:10px; border:1px dashed #e2e8f0; border-radius:8px;">Produto sob consulta</div>';
-                return buttons.join('');
-            };
-
-            if (gridProducts.length > 0) {
-                const cardsHtml = gridProducts.map(p => {
-                    const finalPrice = p.promotional_price > 0 ? p.promotional_price : p.price;
-                    const cardImage = (p.images && p.images[0]) || '';
-                    return `
-                    <div class="pg-card">
-                        <div class="pg-image-container">
-                            ${cardImage ? `<img src="${cardImage}" ${getImageSeoAttributes(cardImage, context.mediaMetadata, p.title)} class="pg-image" />` : ''}
-                            ${p.promotional_price > 0 ? '<span class="pg-promo-badge">PROMO</span>' : ''}
-                        </div>
-                        <div class="pg-content">
-                            <h3 class="pg-title" title="${p.title}">${p.title}</h3>
-                            <div class="pg-footer">
-                                ${showPrice ? `
-                                    <div class="pg-price-group">
-                                        ${p.promotional_price > 0 ? `<span class="pg-price-promo">${formatMoney(p.price)}</span>` : ''}
-                                        <span class="pg-price">${formatMoney(finalPrice)}</span>
-                                    </div>
-                                ` : '<div></div>'}
-                                ${isLojaMode
-                                    ? `<button type="button" class="pg-btn" data-store-add data-product-id="${attrEsc(p.id)}" data-product-title="${attrEsc(p.title)}" data-product-price="${finalPrice}" data-product-image="${attrEsc(cardImage)}">${buttonText}</button>`
-                                    : renderMarketplaceLinks(p)}
-                            </div>
-                        </div>
-                    </div>
-                `;
-                }).join('');
-
-                content = `
-                    <style>${desktopStyles}</style>
-                    <div id="${id}" class="${cls} ${visibilityClasses}" data-store-grid style="${commonStyle} width: 100%;">
-                        ${cardsHtml}
-                    </div>
-                `;
-            } else {
-                content = `<div id="${block.id}" class="${visibilityClasses}" data-store-grid style="${commonStyle} text-align: center; padding: 2rem; color: #94a3b8; border: 1px dashed #e2e8f0; border-radius: 8px;">Nenhum produto encontrado.</div>`;
-            }
-
         } else {
             // Text Blocks
             const isTitle = block.subtype === 'title';
@@ -646,8 +519,8 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
     // Generate body content.
     const componentTypes = new Set([
         'header', 'contact_form', 'services', 'divided_services', 'blog', 'gallery', 'faq', 'testimonials',
-        'header_group', 'footer_group', 'top_bar', 'navbar', 'store_virtual', 'store_header', 'custom_footer',
-        'rich_text', 'article', 'product_detail', 'bancos', 'carrocel_imagens'
+        'header_group', 'footer_group', 'top_bar', 'navbar', 'custom_footer',
+        'rich_text', 'article', 'bancos', 'carrocel_imagens'
     ]);
 
     const bodyContent = sections.map(sec => {
@@ -1029,7 +902,6 @@ src="https://www.facebook.com/tr?id=${context.metaPixelId}&ev=PageView&noscript=
         ${legalDocsModalHtml}
         ${cookieConsentHtml}
         ${whatsappWidgetHtml}
-        ${pageHasStore ? renderStoreCartRuntime(context) : ''}
         <script src="https://unpkg.com/lucide@latest"></script>
         <script>
             function initIcons() {

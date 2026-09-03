@@ -78,11 +78,6 @@ const SortableField = ({ field, index, isSelected, onSelect, onDelete, onDuplica
                             ))}
                         </div>
                     )}
-                    {field.type === 'file' && (
-                        <div className="border border-dashed border-slate-300 rounded-[5px] p-4 text-center text-slate-400 text-sm">
-                            Clique ou arraste para fazer upload
-                        </div>
-                    )}
                 </div>
             </div>
 

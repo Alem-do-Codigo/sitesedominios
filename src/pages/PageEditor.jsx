@@ -7,9 +7,12 @@ import {
     Eye, EyeOff, Undo2, Type, Image as ImageLucide
 } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { useMediaPreviews } from '../hooks/useMediaPreviews';
+import { sanitizePanelHtml } from '../utils/sanitizePanelHtml';
 
 const PageEditor = () => {
     const { projectId, pageId } = useParams();
+    useMediaPreviews(projectId);
     const navigate = useNavigate();
 
     const [page, setPage] = useState(null);
@@ -344,12 +347,12 @@ const PageEditor = () => {
                     style={{ minHeight: '400px' }}
                 >
                     {cssContent && (
-                        <style dangerouslySetInnerHTML={{ __html: cssContent }} />
+                        <style>{cssContent}</style>
                     )}
                     <div
                         ref={contentRef}
                         className="page-content"
-                        dangerouslySetInnerHTML={{ __html: htmlContent }}
+                        dangerouslySetInnerHTML={{ __html: sanitizePanelHtml(htmlContent) }}
                     />
                 </div>
             </div>

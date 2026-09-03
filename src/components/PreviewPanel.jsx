@@ -7,15 +7,14 @@ import * as LucideIcons from 'lucide-react';
 import HeaderRenderer from './HeaderRenderer';
 import FooterRenderer from './FooterRenderer';
 import MediaGallery from './MediaGallery';
-import ProductGrid from './widgets/ProductGrid';
 import MenuWidget from './MenuWidget';
 import PostGrid from './PostGrid';
 import DynamicPostTitle from './DynamicPostTitle';
 import DynamicPostContent from './DynamicPostContent';
 import DynamicFeaturedImage from './DynamicFeaturedImage';
 import FormWidget from './Editor/FormWidget';
-import CartDrawer from './store/CartDrawer';
-import { normalizeImageUrl } from '../utils/urlUtils';
+import { normalizeImageUrl, normalizePanelLinkUrl } from '../utils/urlUtils';
+import { sanitizePanelHtml } from '../utils/sanitizePanelHtml';
 
 // --- Recursive Block Renderer ---
 const WidgetToolbar = ({ label, onDuplicate, onDelete, forceBottom, style, onUpdateStyle }) => {
@@ -212,7 +211,7 @@ const BlockItem = ({ block, activeSelection, onSelect, parentId, viewMode, proje
 
             return (
                 <a
-                    href={href}
+                    href={normalizePanelLinkUrl(href)}
                     target={block.target || '_self'}
                     rel={block.rel}
                     onClick={(e) => e.preventDefault()}
@@ -312,25 +311,6 @@ const BlockItem = ({ block, activeSelection, onSelect, parentId, viewMode, proje
             );
         }
 
-        if (block.type === 'product-grid') {
-            return (
-                <div
-                    style={{ ...visualStyles, width: '100%' }}
-
-                >
-                    <ProductGrid
-                        projectId={projectId}
-                        filter={block.content?.filter || 'all'}
-                        limit={block.content?.limit || 12}
-                        columns={block.content?.columns || 4}
-                        showPrice={block.content?.showPrice !== false}
-                        buttonColor={block.styles?.buttonColor || '#2563EB'}
-                        buttonText={block.content?.buttonText || 'Comprar'}
-                    />
-                </div>
-            );
-        }
-
         if (block.type === 'customer-auth') {
             return (
                 <div style={{ ...visualStyles, width: 'auto', display: 'inline-flex' }} className="pointer-events-none">
@@ -381,7 +361,7 @@ const BlockItem = ({ block, activeSelection, onSelect, parentId, viewMode, proje
         if (content === '[object Object]') content = '';
 
         if (block.type === 'text') {
-            return <div style={visualStyles} className={`[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 ${block.className || ''}`} dangerouslySetInnerHTML={{ __html: content }} />;
+            return <div style={visualStyles} className={`[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 ${block.className || ''}`} dangerouslySetInnerHTML={{ __html: sanitizePanelHtml(content) }} />;
         }
 
         const Tag = block.subtype === 'title' ? 'h1' : block.subtype === 'subtitle' ? 'p' : 'div';
@@ -413,7 +393,6 @@ const BlockItem = ({ block, activeSelection, onSelect, parentId, viewMode, proje
                     onUpdateStyle={block.type === 'form-widget' ? undefined : (key, value) => onUpdateBlock && onUpdateBlock(block.id, key, value)}
                 />
             )}
-            <CartDrawer />
         </div>
     );
 };

@@ -95,31 +95,6 @@ const PropertyPanel = ({ field, onChange, onDelete, onDuplicate }) => {
                     </div>
                 )}
 
-                {field.type === 'file' && (
-                    <div className="space-y-3">
-                        <label className="block text-xs font-semibold text-slate-500 uppercase">Configurações de Arquivo</label>
-                        <div>
-                            <label className="block text-xs text-slate-400 mb-1">Tipos permitidos (ex: image/*, .pdf)</label>
-                            <input
-                                type="text"
-                                value={field.accept || ''}
-                                onChange={(e) => handleChange('accept', e.target.value)}
-                                className="w-full px-3 py-2 border border-slate-200 rounded-[5px] text-sm focus:outline-none focus:border-purple-500 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
-                                placeholder="image/*"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs text-slate-400 mb-1">Tamanho Máximo (MB)</label>
-                            <input
-                                type="number"
-                                value={field.maxSize || 5}
-                                onChange={(e) => handleChange('maxSize', parseInt(e.target.value))}
-                                className="w-full px-3 py-2 border border-slate-200 rounded-[5px] text-sm focus:outline-none focus:border-purple-500 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
-                            />
-                        </div>
-                    </div>
-                )}
-
                 {field.type === 'phone' && (
                     <div>
                         <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Máscara</label>

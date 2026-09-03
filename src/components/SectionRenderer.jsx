@@ -1,18 +1,17 @@
-import React, { useState, useEffect, useContext, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { usePublishMode } from '../context/PublishModeContext';
 import * as LucideIcons from 'lucide-react';
 import {
     MapPin, Phone, Mail, Clock, Globe,
     Facebook, Instagram, Twitter, Linkedin, Youtube, MessageCircle,
-    Menu, X, ChevronDown, Search, User
+    Menu, X, ChevronDown
 } from 'lucide-react';
-import { normalizeImageUrl, normalizeBankName, getFilenameFromUrl } from '../utils/urlUtils';
+import { normalizeImageUrl, normalizeBankName, getFilenameFromUrl, normalizePanelLinkUrl } from '../utils/urlUtils';
 import { resolveFontTokens } from '../utils/fontList';
-import ProductGrid from './widgets/ProductGrid';
-import StoreCatalog from './widgets/StoreCatalog';
 import FormRenderer from './FormBuilder/FormRenderer';
 import { FileText } from 'lucide-react';
 import { api } from '../lib/api';
+import { sanitizePanelHtml } from '../utils/sanitizePanelHtml';
 
 const getImageSeoAttributes = (url, mediaMetadata, altFallback = '') => {
     if (!url) return {};
@@ -44,7 +43,7 @@ const getFontWeight = (weight, defaultWeight = 'inherit') => {
 
 const renderSafeText = (text) => {
     if (!text) return null;
-    return <span dangerouslySetInnerHTML={{ __html: String(text).replace(/\n/g, '<br/>') }} />;
+    return <span dangerouslySetInnerHTML={{ __html: sanitizePanelHtml(String(text).replace(/\n/g, '<br/>')) }} />;
 };
 
 const hexToRgba = (hex, opacity) => {
@@ -673,7 +672,7 @@ const HeaderSection = ({ id, data, style, textColor: propTextColor, isPreviewMob
                         const hasLink = item.link && item.linkType !== 'none';
                         const ItemTag = hasLink ? 'a' : 'div';
                         return (
-                            <ItemTag key={i} data-type="hero-item" href={hasLink ? item.link : undefined} onClick={hasLink ? (e) => e.preventDefault() : undefined} style={{
+                            <ItemTag key={i} data-type="hero-item" href={hasLink ? normalizePanelLinkUrl(item.link) : undefined} onClick={hasLink ? (e) => e.preventDefault() : undefined} style={{
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '12px',
@@ -740,7 +739,7 @@ const HeaderSection = ({ id, data, style, textColor: propTextColor, isPreviewMob
 
                     return (
                         <a 
-                            href={href} 
+                            href={normalizePanelLinkUrl(href)}
                             target={target} 
                             rel={rel} 
                             onClick={onClick} 
@@ -802,7 +801,7 @@ const HeaderSection = ({ id, data, style, textColor: propTextColor, isPreviewMob
 
                     return (
                         <a 
-                            href={href2} 
+                            href={normalizePanelLinkUrl(href2)}
                             target={target2} 
                             rel={rel2} 
                             onClick={onClick2} 
@@ -829,7 +828,7 @@ const HeaderSection = ({ id, data, style, textColor: propTextColor, isPreviewMob
                 })()}
             </div>
 
-            <style dangerouslySetInnerHTML={{ __html: `
+            <style>{`
                 .hcta1-${id}:hover {
                     background-color: ${hexToRgba(style?.ctaTextHoverBgColor || style?.ctaHoverBg || '#333333', style?.ctaTextHoverBgOpacity ?? 1)} !important;
                     color: ${style?.ctaTextHoverColor || style?.ctaHoverColor || '#ffffff'} !important;
@@ -840,7 +839,7 @@ const HeaderSection = ({ id, data, style, textColor: propTextColor, isPreviewMob
                     color: ${style?.cta2TextHoverColor || style?.cta2HoverColor || '#ffffff'} !important;
                     border-color: ${style?.cta2TextHoverBorderColor || style?.cta2BorderHover || 'transparent'} !important;
                 }
-            `}} />
+            `}</style>
         </div>
     );
 
@@ -1079,7 +1078,7 @@ const ContactFormSection = ({ id, data, style, textColor: propTextColor, isPrevi
                         const hasLink = item.link && item.linkType !== 'none';
                         const ItemTag = hasLink ? 'a' : 'div';
                         return (
-                            <ItemTag key={i} data-type="hero-item" href={hasLink ? item.link : undefined} onClick={hasLink ? (e) => e.preventDefault() : undefined} style={{
+                            <ItemTag key={i} data-type="hero-item" href={hasLink ? normalizePanelLinkUrl(item.link) : undefined} onClick={hasLink ? (e) => e.preventDefault() : undefined} style={{
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '12px',
@@ -1145,7 +1144,7 @@ const ContactFormSection = ({ id, data, style, textColor: propTextColor, isPrevi
 
                     return (
                         <a
-                            href={href}
+                            href={normalizePanelLinkUrl(href)}
                             target={target}
                             rel={rel}
                             onClick={onClick}
@@ -1172,13 +1171,13 @@ const ContactFormSection = ({ id, data, style, textColor: propTextColor, isPrevi
                 })()}
             </div>
 
-            <style dangerouslySetInnerHTML={{ __html: `
+            <style>{`
                 .hcta1-${id}:hover {
                     background-color: ${hexToRgba(style?.ctaTextHoverBgColor || style?.ctaHoverBg || '#333333', style?.ctaTextHoverBgOpacity ?? 1)} !important;
                     color: ${style?.ctaTextHoverColor || style?.ctaHoverColor || '#ffffff'} !important;
                     border-color: ${style?.ctaTextHoverBorderColor || style?.ctaBorderHover || 'transparent'} !important;
                 }
-            `}} />
+            `}</style>
         </div>
     );
 
@@ -1384,7 +1383,7 @@ const ServicesSection = ({ id, data, style, isPreviewMobile, context }) => {
 
                                 {(c.buttonText && c.buttonText.trim()) && (() => {
                                     const btnLinkType = c.buttonLinkType || (c.buttonLink?.startsWith('#') ? 'anchor' : 'url');
-                                    const btnHref = btnLinkType === 'popup' ? 'javascript:void(0)' : (c.buttonLink || '#');
+                                    const btnHref = normalizePanelLinkUrl(btnLinkType === 'popup' ? 'javascript:void(0)' : (c.buttonLink || '#'));
                                     const btnTarget = btnLinkType === 'url' ? (c.buttonLinkTarget || '_self') : undefined;
                                     return (
                                     <div style={{ marginTop: 'auto', textAlign: c.btnAlign || txtAlign }}>
@@ -1660,13 +1659,13 @@ const BlogSection = ({ id, data, style, context = {}, isPreviewMobile }) => {
 
     return (
         <div style={{ width: '100%' }}>
-            <style dangerouslySetInnerHTML={{ __html: `
+            <style>{`
                 .${btnClass}:hover {
                     background-color: ${hexToRgba(style?.readMoreBtnHoverBgColor || '#0052cc', style?.readMoreBtnHoverBgOpacity ?? 1)} !important;
                     color: ${style?.readMoreBtnHoverColor || '#ffffff'} !important;
                     border-color: ${style?.readMoreBtnHoverBorderColor || 'transparent'} !important;
                 }
-            `}} />
+            `}</style>
             <MiniTitle data={data} style={style} textColor={textColor} isPreviewMobile={isPreviewMobile} context={context} />
             <h2 data-type="title" style={{
                 fontSize: style?.titleSize || '36px',
@@ -2637,189 +2636,6 @@ const TestimonialsSection = ({ data, style, isPreviewMobile, context }) => {
     );
 };
 
-// ===================== STORE HEADER (E-COMMERCE) =====================
-// Visual-only in the editor preview — search, categories, login and the cart badge only
-// become interactive on the published static site, via renderStoreCartRuntime's vanilla-JS
-// (see src/utils/store/runtime.js). This mirrors the split every other store widget
-// already has between its React preview and its static HTML/JS output.
-const StoreHeader = ({ data = {}, style = {}, id }) => {
-    const bg = style?.backgroundColor || '#ffffff';
-    const textColor = style?.textColor || '#1e293b';
-    const accentColor = style?.accentColor || '#1e293b';
-
-    const showSearch = data.showSearch !== false;
-    const showCategories = data.showCategories !== false;
-    const showAuth = data.showAuth !== false;
-    const showCart = data.showCart !== false;
-    const showCepCheck = data.showCepCheck === true;
-
-    const categoriesTextColor = style?.categoriesTextColor || textColor;
-    const categoriesFontWeight = style?.categoriesFontWeight || 600;
-    const categoriesFontFamily = getFontFamily(style?.categoriesFontFamily);
-
-    const cepCheckTextColor = style?.cepCheckTextColor || textColor;
-    const cepCheckFontWeight = style?.cepCheckFontWeight || 600;
-
-    const authGreetingColor = style?.authGreetingColor || '#64748b';
-    const authTextColor = style?.authTextColor || textColor;
-    const authFontWeight = style?.authFontWeight || 700;
-    const authFontFamily = getFontFamily(style?.authFontFamily);
-    const authIconBg = style?.authIconColor || accentColor;
-    const authIconTextColor = style?.authIconTextColor || '#ffffff';
-
-    const searchBgColor = style?.searchBgColor || '#f8fafc';
-    const searchBorderColor = style?.searchBorderColor || '#e2e8f0';
-    const searchBorderRadius = style?.searchBorderRadius || '8px';
-    const searchBorderWidth = style?.searchBorderWidth || '1px';
-    const searchTextColor = style?.searchTextColor || textColor;
-    const searchPlaceholderColor = style?.searchPlaceholderColor || '#94a3b8';
-    const searchFontFamily = getFontFamily(style?.searchFontFamily);
-    const searchFontWeight = style?.searchFontWeight || 400;
-    const searchInputId = `bkx-search-${id}`;
-
-    return (
-        <div style={{ background: bg, paddingTop: style?.paddingTop || '16px', paddingBottom: style?.paddingBottom || '16px', paddingLeft: style?.paddingLeft || '20px', paddingRight: style?.paddingRight || '20px', position: style?.sticky ? 'sticky' : 'relative', top: 0, zIndex: 100 }}>
-            <div style={{ maxWidth: style?.maxWidth || 1140, margin: '0 auto', display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap' }}>
-                <div style={{ flexShrink: 0 }}>
-                    {data.logoType === 'text' ? (
-                        <span style={{ fontSize: '22px', fontWeight: 800, color: textColor }}>{data.logoText || 'LOGO'}</span>
-                    ) : data.logoUrl ? (
-                        <img src={normalizeImageUrl(data.logoUrl)} alt="Logo" style={{ height: `${style?.logoMaxHeight || 36}px`, objectFit: 'contain' }} />
-                    ) : (
-                        <span style={{ fontSize: '22px', fontWeight: 800, color: textColor }}>LOGO</span>
-                    )}
-                </div>
-
-                {showSearch && (
-                    <div data-type="store-search" style={{ flex: 1, minWidth: '200px', position: 'relative' }}>
-                        <Search style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', width: '16px', height: '16px', color: '#94a3b8' }} />
-                        <input
-                            id={searchInputId}
-                            readOnly
-                            placeholder={data.searchPlaceholder || 'O que você procura?'}
-                            style={{ width: '100%', padding: '10px 36px 10px 12px', borderRadius: searchBorderRadius, border: `${searchBorderWidth} solid ${searchBorderColor}`, background: searchBgColor, fontSize: '14px', fontWeight: searchFontWeight, fontFamily: searchFontFamily, color: searchTextColor, boxSizing: 'border-box' }}
-                        />
-                        <style>{`#${searchInputId}::placeholder { color: ${searchPlaceholderColor}; opacity: 1; }`}</style>
-                    </div>
-                )}
-
-                {showCategories && (
-                    <div data-type="store-categories" style={{ display: 'flex', alignItems: 'center', gap: '4px', color: categoriesTextColor, fontSize: '14px', fontWeight: categoriesFontWeight, fontFamily: categoriesFontFamily, whiteSpace: 'nowrap', cursor: 'default' }}>
-                        Categorias <ChevronDown style={{ width: '14px', height: '14px' }} />
-                    </div>
-                )}
-
-                {showCepCheck && (
-                    <div data-type="store-cep-check" style={{ display: 'flex', alignItems: 'center', gap: '6px', color: cepCheckTextColor, fontSize: '13px', fontWeight: cepCheckFontWeight, whiteSpace: 'nowrap', cursor: 'default' }}>
-                        <MapPin style={{ width: '16px', height: '16px' }} />
-                        Verificar CEP
-                    </div>
-                )}
-
-                {showAuth && (
-                    <div data-type="store-auth" style={{ display: 'flex', alignItems: 'center', gap: '10px', whiteSpace: 'nowrap', cursor: 'default' }}>
-                        <span style={{ width: '34px', height: '34px', borderRadius: '50%', background: authIconBg, color: authIconTextColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <User style={{ width: '18px', height: '18px' }} />
-                        </span>
-                        <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.3 }}>
-                            <span style={{ fontSize: '12px', fontWeight: 400, color: authGreetingColor, fontFamily: authFontFamily }}>Bem-vindo(a),</span>
-                            <span style={{ fontSize: '14px', fontWeight: authFontWeight, color: authTextColor, fontFamily: authFontFamily }}>Cadastrar ou Entrar</span>
-                        </span>
-                    </div>
-                )}
-
-                {showCart && (() => {
-                    const CartIconComp = LucideIcons[style?.cartIcon || 'ShoppingBag'] || LucideIcons.ShoppingBag;
-                    const cartIconSize = style?.cartIconSize || 22;
-                    return (
-                        <div data-type="store-cart" style={{ position: 'relative', cursor: 'default', flexShrink: 0 }}>
-                            <CartIconComp style={{ width: `${cartIconSize}px`, height: `${cartIconSize}px`, color: accentColor }} />
-                            <span style={{ position: 'absolute', top: '-6px', right: '-8px', background: '#ef4444', color: '#fff', fontSize: '10px', fontWeight: 700, borderRadius: '9px', minWidth: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>0</span>
-                        </div>
-                    );
-                })()}
-            </div>
-        </div>
-    );
-};
-
-// ===================== PRODUCT DETAIL SECTION =====================
-// Used inside a "single_product" template — at publish time one static page is
-// generated per product (see publishService.js), with context.currentProduct set.
-// In the editor (designing the template itself) there's no real product bound, so
-// this always shows the section's own placeholder data.* fields (same as ArticleSection).
-const ProductDetailSection = ({ data = {}, style = {} }) => {
-    const textColor = style?.textColor || '#1e293b';
-    const accentColor = style?.accentColor || '#385090';
-    const maxWidth = style?.maxWidth || 1140;
-
-    const title = data.title || 'Nome do Produto';
-    const description = data.content || '';
-    const images = data.imageUrl ? [data.imageUrl] : [];
-    const [mainImage, setMainImage] = useState(images[0] || '');
-    const displayImage = mainImage || images[0] || 'https://placehold.co/600x600/e2e8f0/94a3b8?text=Produto';
-
-    return (
-        <div style={{ display: 'flex', gap: '48px', flexWrap: 'wrap', alignItems: 'flex-start', maxWidth: `${maxWidth}px`, margin: '0 auto', width: '100%' }}>
-            <div style={{ flex: '1 1 380px', minWidth: '300px' }}>
-                <div style={{ aspectRatio: '1/1', borderRadius: '12px', overflow: 'hidden', background: '#f8fafc' }}>
-                    <img src={normalizeImageUrl(displayImage)} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                </div>
-                {images.length > 1 && (
-                    <div style={{ display: 'flex', gap: '10px', marginTop: '12px', flexWrap: 'wrap' }}>
-                        {images.map((img, i) => (
-                            <button key={i} type="button" onClick={() => setMainImage(img)} style={{ width: '64px', height: '64px', borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0', padding: 0, cursor: 'pointer', flexShrink: 0, background: '#f8fafc' }}>
-                                <img src={normalizeImageUrl(img)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            </button>
-                        ))}
-                    </div>
-                )}
-            </div>
-            <div style={{ flex: '1 1 380px', minWidth: '300px' }}>
-                <h1 style={{ fontSize: '30px', fontWeight: '800', lineHeight: '1.2', color: textColor, margin: '0 0 16px' }}>{title}</h1>
-                <div style={{ marginBottom: '20px' }}>
-                    <span style={{ fontSize: '30px', fontWeight: '700', color: textColor }}>R$ 0,00</span>
-                </div>
-                <div style={{ fontSize: '15px', lineHeight: '1.7', color: textColor, opacity: 0.85, marginBottom: '20px' }}
-                    dangerouslySetInnerHTML={{ __html: description || '<p>A descrição completa do produto será exibida aqui.</p>' }} />
-                <button type="button" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: '100%', border: 'none', cursor: 'default', background: accentColor, color: 'white', padding: '14px', borderRadius: '8px', fontSize: '15px', fontWeight: '700' }}>
-                    {data.buttonText || 'Comprar'}
-                </button>
-            </div>
-        </div>
-    );
-};
-
-// ===================== STORE SECTION (VIRTUAL STORE) =====================
-const StoreSection = ({ data, style, context = {} }) => {
-    const projectId = context.projectId || data.projectId;
-
-    return (
-        <div style={{ width: '100%' }}>
-            {data.showSidebarFilters ? (
-                <StoreCatalog projectId={projectId} data={data} style={style} primaryFont={context.primaryFont} secondaryFont={context.secondaryFont} />
-            ) : (
-                <ProductGrid
-                    projectId={projectId}
-                    filter={data.filter || 'all'}
-                    limit={data.count || 8}
-                    columns={style?.columns || 4}
-                    showPrice={true}
-                    buttonText={data.buttonText || 'Ver Produto'}
-                    buttonColor={style?.accentColor || '#385090'}
-                    showDiscountBadge={data.showDiscountBadge !== false}
-                    showTag={data.showTag !== false}
-                    showBrand={data.showBrand === true}
-                    showOldPrice={data.showOldPrice !== false}
-                    cardStyle={style || {}}
-                    primaryFont={context.primaryFont}
-                    secondaryFont={context.secondaryFont}
-                />
-            )}
-        </div>
-    );
-};
-
 // ===================== CUSTOM FOOTER SECTION =====================
 const CustomFooter = ({ data, style, context = {}, isPreviewMobile }) => {
     const textColor = style?.textColor || '#1e293b';
@@ -2880,7 +2696,7 @@ const CustomFooter = ({ data, style, context = {}, isPreviewMobile }) => {
                                         const iconSize = social.size || 18;
                                         const iconColor = social.color || linkColor;
                                         return (
-                                            <a key={sIdx} href={social.url || '#'} target={social.targetBlank !== false ? '_blank' : undefined} rel={social.targetBlank !== false ? 'noopener noreferrer' : undefined} style={{ color: iconColor, opacity: 0.8, display: 'flex' }}>
+                                            <a key={sIdx} href={normalizePanelLinkUrl(social.url || '#')} target={social.targetBlank !== false ? '_blank' : undefined} rel={social.targetBlank !== false ? 'noopener noreferrer' : undefined} style={{ color: iconColor, opacity: 0.8, display: 'flex' }}>
                                                 <Icon size={iconSize} />
                                             </a>
                                         );
@@ -2906,7 +2722,7 @@ const CustomFooter = ({ data, style, context = {}, isPreviewMobile }) => {
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: flexAlign, width: '100%' }}>
                                 {(col.items || []).map((item, iIdx) => {
                                     const Icon = item.icon ? LucideIcons[item.icon] : null;
-                                    const href = ['popup', 'none', 'legal'].includes(item.linkType) ? 'javascript:void(0)' : (item.url || '#');
+                                    const href = normalizePanelLinkUrl(['popup', 'none', 'legal'].includes(item.linkType) ? 'javascript:void(0)' : (item.url || '#'));
                                     return (
                                         <a key={iIdx} href={href}
                                            target={item.targetBlank ? '_blank' : undefined}
@@ -3149,7 +2965,7 @@ const ArticleSection = ({ id, data, style, context = {}, isPreviewMobile }) => {
                         lineHeight: '1.8',
                         fontFamily: getFontFamily(style?.fontFamily, context?.primaryFont, context?.secondaryFont),
                     }}
-                    dangerouslySetInnerHTML={{ __html: postContent || '<p>Conteúdo do artigo...</p>' }}
+                    dangerouslySetInnerHTML={{ __html: sanitizePanelHtml(postContent || '<p>Conteúdo do artigo...</p>') }}
                 />
             </article>
         </div>
@@ -3193,7 +3009,7 @@ const RichTextSection = ({ id, data, style, context = {}, isPreviewMobile }) => 
                     overflowWrap: 'break-word',
                     boxSizing: 'border-box',
                 }}
-                dangerouslySetInnerHTML={{ __html: resolvedContent || '<p>Digite seu conteúdo aqui...</p>' }}
+                dangerouslySetInnerHTML={{ __html: sanitizePanelHtml(resolvedContent || '<p>Digite seu conteúdo aqui...</p>') }}
             />
         </div>
     );
@@ -3307,19 +3123,16 @@ const SectionRenderer = ({ id, type, data = {}, style = {}, isSelected, onClick,
         carrocel_imagens: CarrocelImagensSection,
         testimonials: TestimonialsSection,
         custom_footer: CustomFooter,
-        store_virtual: StoreSection,
-        store_header: StoreHeader,
         divided_services: DividedServicesSection,
         rich_text: RichTextSection,
         article: ArticleSection,
-        product_detail: ProductDetailSection,
     };
 
     const Renderer = renderers[type];
     if (!Renderer) return null;
 
 
-    const isFullWidthNeeded = ['top_bar', 'navbar', 'store_header', 'header_group', 'footer_group'].includes(type);
+    const isFullWidthNeeded = ['top_bar', 'navbar', 'header_group', 'footer_group'].includes(type);
 
     // Calculate opacity for the editor feedback
     // We use the root 'style' object here because visibility settings are global,
@@ -3377,11 +3190,6 @@ const SectionRenderer = ({ id, type, data = {}, style = {}, isSelected, onClick,
         if (key.includes('Cta2')) return 'button2';
         if (key.includes('Cta') || key.includes('btn')) return 'button';
         if (key.includes('Image')) return 'image';
-        if (key.includes('ShowSearch')) return 'store-search';
-        if (key.includes('ShowCategories')) return 'store-categories';
-        if (key.includes('ShowAuth')) return 'store-auth';
-        if (key.includes('ShowCart')) return 'store-cart';
-        if (key.includes('ShowCepCheck')) return 'store-cep-check';
         return null;
     };
 
@@ -3479,13 +3287,13 @@ const SectionRenderer = ({ id, type, data = {}, style = {}, isSelected, onClick,
 
 // Injection of global animation for the animated gradient
 const AnimationStyles = () => (
-    <style dangerouslySetInnerHTML={{ __html: `
+    <style>{`
         @keyframes gradientAnimation {
             0% { background-position: 0% 50%; }
             50% { background-position: 100% 50%; }
             100% { background-position: 0% 50%; }
         }
-    `}} />
+    `}</style>
 );
 
 const SectionRendererWrapper = React.memo((props) => (

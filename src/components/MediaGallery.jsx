@@ -1,16 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../lib/api';
 import { UploadCloud, Image as ImageIcon, X, Video } from 'lucide-react';
-import { normalizeImageUrl } from '../utils/urlUtils';
 import ConfirmationModal from './ConfirmationModal';
 import LoadingSpinner from './LoadingSpinner';
+import { durableMediaPath, registerMediaPreview } from '../utils/mediaRefs';
 
 const MediaGallery = ({ 
     projectId, 
     onSelect, 
     selectMode = false, 
     initialFolder = 'site', 
-    allowFolderSelection = true, 
     gridCols = 'grid-cols-2 md:grid-cols-4 lg:grid-cols-5',
     mediaMetadata: externalMetadata,
     onMetadataChange: externalSetMetadata
@@ -23,16 +22,16 @@ const MediaGallery = ({
     const setMediaMetadata = externalSetMetadata || setLocalMetadata;
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
-    const [currentFolder, setCurrentFolder] = useState(initialFolder); // 'site' | 'products'
+    const currentFolder = initialFolder;
     const [confirmation, setConfirmation] = useState({ isOpen: false, fileName: null });
     const [deleting, setDeleting] = useState(false);
     const [visibleCount, setVisibleCount] = useState(20);
     const fileInputRef = useRef(null);
-    const bucket = import.meta.env.VITE_STORAGE_BUCKET || 'uploads';
+    const bucket = 'uploads';
     const isFetching = useRef(false);
     const lastFetchRef = useRef('');
 
-    const fetchMetadata = async () => {
+    const fetchMetadata = React.useCallback(async () => {
         try {
             const { data, error } = await api.storage
                 .from(bucket)
@@ -51,7 +50,7 @@ const MediaGallery = ({
         } catch (err) {
             console.error('Error fetching media metadata:', err);
         }
-    };
+    }, [bucket, projectId, setMediaMetadata]);
 
     const saveMetadata = async (updatedMetadata) => {
         try {
@@ -83,7 +82,7 @@ const MediaGallery = ({
         if (projectId && !externalMetadata) {
             fetchMetadata();
         }
-    }, [projectId, externalMetadata]);
+    }, [projectId, externalMetadata, fetchMetadata]);
 
     const fetchImages = React.useCallback(async (force = false) => {
         // Prevent duplicate calls for the same params
@@ -98,18 +97,22 @@ const MediaGallery = ({
             lastFetchRef.current = fetchKey;
 
             const { data, error } = await api
-                .storage
-                .from(bucket)
-                .list(currentFolder ? `${projectId}/${currentFolder}` : projectId, {
-                    limit: 100,
-                    offset: 0,
-                    sortBy: { column: 'created_at', order: 'desc' },
-                });
+                .from('media')
+                .select('id,name,file_path,mime_type,size,created_at')
+                .eq('project_id', projectId)
+                .order('created_at', { ascending: false });
 
             if (error) throw error;
-            
-            const filteredData = (data || []).filter(item => !['site', 'products', '.emptyFolderPlaceholder'].includes(item.name));
-            setImages(filteredData);
+
+            const prefix = currentFolder ? `${projectId}/${currentFolder}/` : `${projectId}/`;
+            const filteredData = (data || []).filter(item => item.file_path.startsWith(prefix));
+            const withPreviews = await Promise.all(filteredData.map(async item => {
+                const path = durableMediaPath(projectId, item.file_path);
+                const { data: signed } = await api.storage.from(bucket).createSignedUrl(path, 3600);
+                registerMediaPreview(path, signed?.signedUrl);
+                return { ...item, file_path: path, metadata: { mimetype: item.mime_type }, previewUrl: signed?.signedUrl || '' };
+            }));
+            setImages(withPreviews);
         } catch (error) {
             console.error('Error fetching images:', error);
         } finally {
@@ -130,6 +133,8 @@ const MediaGallery = ({
             if (files.length === 0) return;
 
             setUploading(true);
+            const { data: authData, error: authError } = await api.auth.getUser();
+            if (authError || !authData.user) throw authError || new Error('Sessão inválida.');
 
             for (const file of files) {
                 // Generate unique name
@@ -147,27 +152,25 @@ const MediaGallery = ({
                 if (uploadError) throw uploadError;
 
                 // 2. Register in Database (media table)
-                const { data: publicData } = api.storage.from(bucket).getPublicUrl(filePath);
-                
                 const { error: dbError } = await api
                     .from('media')
                     .insert([{
                         project_id: projectId,
-                        user_id: (await api.auth.getUser()).data.user?.id,
+                        user_id: authData.user.id,
                         name: fileName,
-                        url: publicData.publicUrl,
                         file_path: filePath,
                         mime_type: file.type,
                         size: file.size
                     }]);
 
                 if (dbError) {
-                    console.warn('File uploaded but failed to register in DB:', dbError);
+                    const { error: cleanupError } = await api.storage.from(bucket).remove([filePath]);
+                    if (cleanupError) console.error('Failed to remove unregistered upload:', cleanupError);
+                    throw dbError;
                 }
             }
 
-            // Aguarda um pequeno momento para o storage processar e atualiza com force=true
-            setTimeout(() => fetchImages(true), 500);
+            await fetchImages(true);
         } catch (error) {
             console.error('Detailed upload error:', error);
             alert('Erro ao fazer upload: ' + (error.error_description || error.message || 'Verifique o console para mais detalhes.'));
@@ -190,23 +193,17 @@ const MediaGallery = ({
             const fullPath = currentFolder ? `${projectId}/${currentFolder}/${fileName}` : `${projectId}/${fileName}`;
             console.log('Attempting to delete image:', fullPath);
 
-            // 1. Remove from Storage
-            const { error: storageError } = await api.storage
-                .from(bucket)
-                .remove([fullPath]);
-
-            if (storageError) throw storageError;
-
-            // 2. Remove from Database
+            // Remove primeiro do manifesto da publicação; um órfão no Storage é seguro.
             const { error: dbError } = await api
                 .from('media')
                 .delete()
                 .eq('name', fileName)
                 .eq('project_id', projectId);
 
-            if (dbError) {
-                console.warn('File removed from storage but failed to remove from DB:', dbError);
-            }
+            if (dbError) throw dbError;
+
+            const { error: storageError } = await api.storage.from(bucket).remove([fullPath]);
+            if (storageError) console.warn('Media row removed but Storage cleanup failed:', storageError);
 
             // 3. Remove from metadata
             const updated = { ...mediaMetadata };
@@ -224,11 +221,7 @@ const MediaGallery = ({
         }
     };
 
-    const getImageUrl = (fileName) => {
-        const path = currentFolder ? `${projectId}/${currentFolder}/${fileName}` : `${projectId}/${fileName}`;
-        const { data } = api.storage.from(bucket).getPublicUrl(path);
-        return data.publicUrl;
-    };
+    const getImageUrl = (fileName) => images.find(image => image.name === fileName)?.previewUrl || '';
 
     if (loading && !images.length) {
         return (
@@ -303,7 +296,7 @@ const MediaGallery = ({
                                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
                                     {selectMode ? (
                                         <button
-                                            onClick={() => onSelect(url)}
+                                            onClick={() => onSelect(image.file_path)}
                                             className="px-4 py-2 bg-[#1b98e0] text-white rounded-full text-sm font-medium hover:bg-[#1683c2] transform scale-95 group-hover:scale-100 transition-all"
                                         >
                                             Selecionar
@@ -314,7 +307,8 @@ const MediaGallery = ({
                                                 const meta = mediaMetadata[image.name] || {};
                                                 setSelectedImageDetails({
                                                     name: image.name,
-                                                    url: url,
+                                                    url,
+                                                    file_path: image.file_path,
                                                     alt_text: meta.alt_text || '',
                                                     title: meta.title || image.name,
                                                     caption: meta.caption || '',
@@ -452,12 +446,12 @@ const MediaGallery = ({
                                         <input
                                             type="text"
                                             readOnly
-                                            value={selectedImageDetails.url}
+                                            value={selectedImageDetails.file_path}
                                             className="flex-1 px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-[5px] bg-slate-50 dark:bg-slate-800 text-slate-500 focus:outline-none truncate"
                                         />
                                         <button
                                             onClick={() => {
-                                                navigator.clipboard.writeText(selectedImageDetails.url);
+                                                navigator.clipboard.writeText(selectedImageDetails.file_path);
                                                 alert('URL copiada para a área de transferência!');
                                             }}
                                             className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 rounded-[5px] text-xs font-medium text-slate-600 dark:text-slate-300 transition-colors"

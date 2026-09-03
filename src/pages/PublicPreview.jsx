@@ -4,9 +4,11 @@ import { api } from '../lib/api';
 import LiveRenderer from '../components/LiveRenderer';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { normalizeBankName } from '../utils/urlUtils';
+import { useMediaPreviews } from '../hooks/useMediaPreviews';
 
 const PublicPreview = () => {
     const { projectId, pageSlug } = useParams();
+    useMediaPreviews(projectId);
     const [sections, setSections] = useState([]);
     const [settings, setSettings] = useState(null); // Page Settings
     const [loading, setLoading] = useState(true);
@@ -40,7 +42,7 @@ const PublicPreview = () => {
             
             // Map categories to posts manually to avoid join errors
             if (postsRes.data) {
-                const mappedPosts = postsRes.data.map(post => ({
+                const mappedPosts = postsRes.data.filter(post => post.status === 'published' && (!post.published_at || new Date(post.published_at) <= new Date())).map(post => ({
                     ...post,
                     categories: catsRes.data?.find(c => c.id === post.category_id) || null
                 }));
@@ -62,7 +64,7 @@ const PublicPreview = () => {
 
             // Fetch media metadata
             try {
-                const bucket = import.meta.env.VITE_STORAGE_BUCKET || 'uploads';
+                const bucket = 'uploads';
                 const { data: metaData, error: metaError } = await api.storage
                     .from(bucket)
                     .download(`${projectId}/media_metadata.json`);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -14,18 +14,13 @@ const FormManager = ({ projectId }) => {
 
     const [deleteModal, setDeleteModal] = useState({ show: false, formId: null });
 
-    useEffect(() => {
-        if (user) {
-            fetchForms();
-        }
-    }, [user]);
-
-    const fetchForms = async () => {
+    const fetchForms = useCallback(async () => {
         try {
             setLoading(true);
             const { data, error } = await api
                 .from('forms')
                 .select('*')
+                .eq('project_id', projectId)
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
@@ -35,13 +30,17 @@ const FormManager = ({ projectId }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [projectId]);
+
+    useEffect(() => {
+        if (user) fetchForms();
+    }, [user, fetchForms]);
 
     const handleCreateForm = async () => {
         setCreating(true);
         try {
             const newForm = {
-                user_id: user.id,
+                project_id: projectId,
                 title: 'Novo Formulário Sem Título',
                 schema: [],
                 settings: {}

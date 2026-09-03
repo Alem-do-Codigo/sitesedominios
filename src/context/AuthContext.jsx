@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { api } from '../lib/api';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { normalizeUser } from '../utils/authUser';
 
 const AuthContext = createContext({});
 
@@ -11,16 +12,6 @@ export const AuthProvider = ({ children }) => {
     const [loading, setLoading] = useState(true);
     const mountedRef = useRef(true);
     const initDone = useRef(false);
-
-    const normalizeUser = (sessionUser, profile) => {
-        if (!sessionUser) return null;
-        const merged = { ...sessionUser, ...profile };
-        return {
-            ...merged,
-            role: merged.access_level || merged.role || 'client',
-            access_level: merged.access_level || merged.role || 'client'
-        };
-    };
 
     const fetchProfile = useCallback(async (sessionUser) => {
         if (!sessionUser) return {};
@@ -128,7 +119,6 @@ export const AuthProvider = ({ children }) => {
     }, [fetchProfile, refreshSession]);
 
     const value = {
-        signUp: (data) => api.auth.signUp(data),
         signIn: async (data) => {
             // 30s — mais tolerante a reconexões após inatividade
             const timeout = new Promise((_, reject) =>

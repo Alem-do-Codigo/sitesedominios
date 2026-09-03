@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { api } from '../../lib/api';
-import { ChevronRight, ChevronLeft, CheckCircle, UploadCloud, X } from 'lucide-react';
-import LoadingSpinner from '../LoadingSpinner';
+import { ChevronRight, ChevronLeft, CheckCircle, X } from 'lucide-react';
+import { sanitizePanelHtml } from '../../utils/sanitizePanelHtml';
+import { normalizePanelLinkUrl } from '../../utils/urlUtils';
 
 // customStyles values are numbers (px) that can legitimately be 0 (e.g. "no border") —
 // a plain `value ? ... : undefined` check would treat 0 as "unset" and fall back to the
@@ -24,8 +24,7 @@ const extractTypography = (styles, prefix) => {
     };
 };
 
-const FieldRenderer = ({ field, value, onChange, error, formId, customStyles }) => {
-    const [uploading, setUploading] = useState(false);
+const FieldRenderer = ({ field, value, onChange, error, customStyles }) => {
     const handleChange = (val) => onChange(field.id, val);
 
     const baseClasses = `w-full px-4 py-3 rounded-lg border ${error ? 'border-red-500 ring-2 ring-red-100' : 'border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-100'} outline-none transition-all`;
@@ -45,7 +44,7 @@ const FieldRenderer = ({ field, value, onChange, error, formId, customStyles }) 
     } : {};
 
     switch (field.type) {
-        case 'phone':
+        case 'phone': {
             const handlePhoneChange = (e) => {
                 let val = e.target.value.replace(/\D/g, '');
                 if (field.mask) {
@@ -65,6 +64,7 @@ const FieldRenderer = ({ field, value, onChange, error, formId, customStyles }) 
                     style={inputStyle}
                 />
             );
+        }
         case 'text':
         case 'email':
         case 'number':
@@ -121,7 +121,7 @@ const FieldRenderer = ({ field, value, onChange, error, formId, customStyles }) 
                     ))}
                 </div>
             );
-        case 'checkbox':
+        case 'checkbox': {
             const currentValues = Array.isArray(value) ? value : [];
             const toggleValue = (val) => {
                 if (currentValues.includes(val)) {
@@ -147,85 +147,7 @@ const FieldRenderer = ({ field, value, onChange, error, formId, customStyles }) 
                     ))}
                 </div>
             );
-        case 'file':
-            return (
-                <div className="space-y-2">
-                    <label className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer hover:bg-slate-50 transition-colors ${error ? 'border-red-400 bg-red-50' : 'border-slate-300'} ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                        <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                            {uploading ? (
-                                <LoadingSpinner />
-                            ) : (
-                                <UploadCloud className={`w-8 h-8 mb-3 ${error ? 'text-red-500' : 'text-slate-400'}`} />
-                            )}
-                            <p className="mb-1 text-sm text-slate-500"><span className="font-semibold">{uploading ? 'Enviando...' : 'Clique para enviar'}</span> {(!uploading && 'ou arraste')}</p>
-                            <p className="text-xs text-slate-500">
-                                {field.accept || 'Todos os arquivos'} (Max {field.maxSize || 5}MB)
-                            </p>
-                        </div>
-                        <input
-                            type="file"
-                            className="hidden"
-                            accept={field.accept}
-                            disabled={uploading}
-                            onChange={async (e) => {
-                                const file = e.target.files[0];
-                                if (!file) return;
-
-                                const maxSize = (field.maxSize || 5) * 1024 * 1024;
-                                if (file.size > maxSize) {
-                                    alert(`Arquivo muito grande. Máximo: ${field.maxSize || 5}MB`);
-                                    return;
-                                }
-
-                                try {
-                                    setUploading(true);
-                                    const fileExt = file.name.split('.').pop();
-                                    const fileName = `${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
-                                    const filePath = `${formId || 'temp'}/${fileName}`;
-
-                                    const { error: uploadError } = await api.storage
-                                        .from('form-uploads')
-                                        .upload(filePath, file);
-
-                                    if (uploadError) throw uploadError;
-
-                                    const { data } = api.storage.from('form-uploads').getPublicUrl(filePath);
-
-                                    handleChange({
-                                        name: file.name,
-                                        url: data.publicUrl,
-                                        size: file.size,
-                                        type: file.type
-                                    });
-
-                                } catch (err) {
-                                    console.error('Upload failed:', err);
-                                    alert('Falha no upload do arquivo.');
-                                } finally {
-                                    setUploading(false);
-                                }
-                            }}
-                        />
-                    </label>
-                    {value && (
-                        <div className="text-xs text-green-600 flex items-center gap-1 bg-green-50 p-2 rounded-lg border border-green-100">
-                            <CheckCircle size={12} />
-                            <a href={value.url} target="_blank" rel="noopener noreferrer" className="hover:underline flex-1 truncate">
-                                {value.name}
-                            </a>
-                            <button
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    handleChange(null);
-                                }}
-                                className="text-red-500 hover:text-red-700 ml-2"
-                            >
-                                x
-                            </button>
-                        </div>
-                    )}
-                </div>
-            );
+        }
         default:
             return null;
     }
@@ -244,7 +166,7 @@ const LegalTextModal = ({ open, title, html, onClose }) => (
                 </div>
                 <div
                     className="text-sm text-slate-600 leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: html || '<p>Conteúdo não configurado.</p>' }}
+                    dangerouslySetInnerHTML={{ __html: sanitizePanelHtml(html || '<p>Conteúdo não configurado.</p>') }}
                 />
             </Dialog.Content>
         </Dialog.Portal>
@@ -330,33 +252,9 @@ const FormRenderer = ({ form, mode = 'classic', onSubmit, customStyles, legalCon
         try {
             const processedAnswers = { ...answers };
 
-            const { error } = await api
-                .from('submissions')
-                .insert([{
-                    form_id: form.id,
-                    data: processedAnswers
-                }]);
-
-            if (error) throw error;
-
-            if (settings.webhookUrl) {
-                try {
-                    await fetch(settings.webhookUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            form_id: form.id,
-                            submitted_at: new Date().toISOString(),
-                            data: processedAnswers
-                        })
-                    });
-                } catch (webhookError) {
-                    console.warn('Webhook failed:', webhookError);
-                }
-            }
-
-            if (settings.redirectUrl) {
-                window.location.href = settings.redirectUrl;
+            const safeRedirectUrl = normalizePanelLinkUrl(settings.redirectUrl, '');
+            if (safeRedirectUrl) {
+                window.location.href = safeRedirectUrl;
             } else {
                 setSuccess(true);
             }
@@ -394,7 +292,7 @@ const FormRenderer = ({ form, mode = 'classic', onSubmit, customStyles, legalCon
     return (
         <div className={`w-full max-w-lg mx-auto ${instanceId}`}>
             {(hasPlaceholderStyle || hasButtonHover) && (
-                <style dangerouslySetInnerHTML={{ __html: `
+                <style>{`
                     ${hasPlaceholderStyle ? `
                     .${instanceId} input::placeholder, .${instanceId} textarea::placeholder {
                         color: ${customStyles.placeholderColor || '#94a3b8'};
@@ -406,7 +304,7 @@ const FormRenderer = ({ form, mode = 'classic', onSubmit, customStyles, legalCon
                         background-color: ${customStyles.buttonHoverBgColor || customStyles.buttonBgColor} !important;
                         color: ${customStyles.buttonHoverTextColor || customStyles.buttonTextColor} !important;
                     }` : ''}
-                `}} />
+                `}</style>
             )}
             {mode === 'step' && (
                 <div className="mb-6">
@@ -441,7 +339,6 @@ const FormRenderer = ({ form, mode = 'classic', onSubmit, customStyles, legalCon
                             value={answers[field.id]}
                             onChange={handleFieldChange}
                             error={errors[field.id]}
-                            formId={form.id}
                             customStyles={customStyles}
                         />
                         {errors[field.id] && (

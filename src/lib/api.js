@@ -1,9 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-
-export const API_BASE_URL = ''; // Adicionado para compatibilidade com componentes antigos
+const env = import.meta.env || {};
+const supabaseUrl = env.VITE_SUPABASE_URL || '';
+const supabasePublishableKey = env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 
 if (!supabaseUrl) {
     console.warn('AVISO: VITE_SUPABASE_URL não encontrada no .env');
@@ -18,7 +17,7 @@ const fetchWithTimeout = (url, options = {}) => {
 
 export const supabase = createClient(
     supabaseUrl || 'https://placeholder.supabase.co',
-    supabaseAnonKey || 'placeholder',
+    supabasePublishableKey || 'placeholder',
     {
         global: { fetch: fetchWithTimeout },
         auth: {

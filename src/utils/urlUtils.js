@@ -1,9 +1,35 @@
+import { previewMediaUrl } from './mediaRefs.js';
+
+const PANEL_LINK_FALLBACK = '#';
+const ALLOWED_PANEL_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:']);
+const stripSchemeNoise = value => Array.from(value)
+    .filter(char => {
+        const code = char.charCodeAt(0);
+        return code > 0x20 && code !== 0x7f && !/\s/.test(char);
+    })
+    .join('');
+
+export const normalizePanelLinkUrl = (url, fallback = PANEL_LINK_FALLBACK) => {
+    const value = String(url ?? '').trim();
+    if (!value) return fallback;
+    if (value.startsWith('//')) return fallback;
+
+    const schemeComparable = stripSchemeNoise(value);
+    const schemeMatch = schemeComparable.match(/^([a-z][a-z0-9+.-]*):/i);
+    if (!schemeMatch) return value;
+
+    const protocol = `${schemeMatch[1].toLowerCase()}:`;
+    return ALLOWED_PANEL_LINK_PROTOCOLS.has(protocol) ? value : fallback;
+};
+
 /**
  * Normalizes an image URL to ensure it works in both local and production environments.
  * Specifically handles cases where absolute localhost URLs might have been saved in the database.
  */
 export const normalizeImageUrl = (url) => {
     if (!url) return url;
+    const preview = previewMediaUrl(url);
+    if (preview !== url) return preview;
     
     // If it's a base64 image, blob, or data URL, leave it alone
     if (url.startsWith('data:') || url.startsWith('blob:')) {
@@ -15,8 +41,6 @@ export const normalizeImageUrl = (url) => {
         return url;
     }
 
-    const apiUrl = import.meta.env.VITE_API_URL || '';
-    
     // If it points to localhost or 127.0.0.1, replace the origin with the current API URL
     if (url.includes('localhost') || url.includes('127.0.0.1')) {
         try {
@@ -24,27 +48,20 @@ export const normalizeImageUrl = (url) => {
             // Reconstruct using apiUrl + pathname + search
             const path = urlObj.pathname;
             // Ensure we don't double slash if apiUrl ends with / and path starts with /
-            const baseUrl = apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl;
-            const cleanPath = path.startsWith('/') ? path : `/${path}`;
-            return `${baseUrl}${cleanPath}${urlObj.search}`;
-        } catch (e) {
+            return `${path}${urlObj.search}`;
+        } catch {
             // Fallback: simple string replacement if URL parsing fails
-            const baseUrl = apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl;
-            return url.replace(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, baseUrl);
+            return url;
         }
     }
 
     // If it's a relative path starting with /uploads, prepend the API URL
-    if (url.startsWith('/uploads')) {
-        const baseUrl = apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl;
-        return `${baseUrl}${url}`;
-    }
+    if (url.startsWith('/uploads')) return url;
 
     // If it's a relative path that doesn't start with http, prepend API URL if it looks like an upload
     // (e.g., "projectId/site/image.png" from MediaGallery)
     if (!url.startsWith('http') && !url.startsWith('/') && (url.includes('/') || url.includes('.'))) {
-        const baseUrl = apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl;
-        return `${baseUrl}/uploads/${url}`;
+        return url;
     }
 
     return url;
