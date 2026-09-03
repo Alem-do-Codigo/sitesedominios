@@ -1,0 +1,374 @@
+create function public.is_admin()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select coalesce(auth.jwt() -> 'app_metadata' ->> 'role' = 'admin', false)
+$$;
+
+create function public.can_access_project(p_project_id uuid)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select public.is_admin() or exists (
+    select 1
+    from public.projects
+    where id = p_project_id
+      and user_id = (select auth.uid())
+  )
+$$;
+
+create function public.can_access_project_path(p_project_id text)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select public.is_admin() or exists (
+    select 1
+    from public.projects
+    where id::text = p_project_id
+      and user_id = (select auth.uid())
+  )
+$$;
+
+create function public.set_updated_at()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+create schema if not exists private;
+revoke all on schema private from public;
+
+create function private.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, email, full_name, company_name, avatar_url)
+  values (
+    new.id,
+    new.email,
+    new.raw_user_meta_data ->> 'full_name',
+    new.raw_user_meta_data ->> 'company_name',
+    new.raw_user_meta_data ->> 'avatar_url'
+  );
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function private.handle_new_user();
+
+create trigger profiles_set_updated_at before update on public.profiles
+  for each row execute function public.set_updated_at();
+create trigger projects_set_updated_at before update on public.projects
+  for each row execute function public.set_updated_at();
+create trigger pages_set_updated_at before update on public.pages
+  for each row execute function public.set_updated_at();
+create trigger project_hosting_set_updated_at before update on public.project_hosting
+  for each row execute function public.set_updated_at();
+create trigger menus_set_updated_at before update on public.menus
+  for each row execute function public.set_updated_at();
+create trigger templates_set_updated_at before update on public.templates
+  for each row execute function public.set_updated_at();
+create trigger categories_set_updated_at before update on public.categories
+  for each row execute function public.set_updated_at();
+create trigger posts_set_updated_at before update on public.posts
+  for each row execute function public.set_updated_at();
+create trigger forms_set_updated_at before update on public.forms
+  for each row execute function public.set_updated_at();
+create trigger global_sections_set_updated_at before update on public.global_sections
+  for each row execute function public.set_updated_at();
+create trigger media_set_updated_at before update on public.media
+  for each row execute function public.set_updated_at();
+create trigger intermediario_credito_data_set_updated_at
+  before update on public.intermediario_credito_data
+  for each row execute function public.set_updated_at();
+
+create function public.publication_media_manifest(p_project_id uuid)
+returns table (
+  id uuid,
+  project_id uuid,
+  user_id uuid,
+  name text,
+  file_path text,
+  url text,
+  mime_type text,
+  size bigint
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select m.id, m.project_id, m.user_id, m.name, m.file_path, m.url, m.mime_type,
+    case
+      when o.metadata ->> 'size' ~ '^[0-9]+$' then
+        case
+          when (o.metadata ->> 'size')::numeric <= 9223372036854775807
+            then (o.metadata ->> 'size')::bigint
+        end
+    end
+  from public.media m
+  left join storage.objects o
+    on o.bucket_id = 'uploads' and o.name = m.file_path
+  where m.project_id = p_project_id
+$$;
+
+create function public.acquire_publication_lock(
+  p_project_id uuid,
+  p_lock_id uuid,
+  p_ttl_seconds integer default 300
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_acquired boolean;
+  v_now timestamptz := clock_timestamp();
+begin
+  if p_project_id is null or p_lock_id is null then
+    raise exception 'project_id and lock_id are required' using errcode = '22023';
+  end if;
+  if p_ttl_seconds not between 1 and 900 then
+    raise exception 'ttl must be between 1 and 900 seconds' using errcode = '22023';
+  end if;
+
+  insert into public.publication_locks (project_id, lock_id, acquired_at, expires_at)
+  values (p_project_id, p_lock_id, v_now, v_now + make_interval(secs => p_ttl_seconds))
+  on conflict (project_id) do update
+    set lock_id = excluded.lock_id,
+        acquired_at = excluded.acquired_at,
+        expires_at = excluded.expires_at
+    where public.publication_locks.expires_at <= v_now
+       or public.publication_locks.lock_id = excluded.lock_id
+  returning true into v_acquired;
+
+  return coalesce(v_acquired, false);
+end;
+$$;
+
+create function public.release_publication_lock(p_project_id uuid, p_lock_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_released boolean;
+begin
+  if p_project_id is null or p_lock_id is null then
+    raise exception 'project_id and lock_id are required' using errcode = '22023';
+  end if;
+
+  delete from public.publication_locks
+  where project_id = p_project_id and lock_id = p_lock_id
+  returning true into v_released;
+
+  return coalesce(v_released, false);
+end;
+$$;
+
+create function public.consume_form_rate_limit(
+  p_form_id uuid,
+  p_origin_hash text,
+  p_limit integer,
+  p_window_seconds integer
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_allowed boolean;
+  v_now timestamptz := clock_timestamp();
+begin
+  if p_form_id is null or p_origin_hash is null or length(p_origin_hash) not between 1 and 256 then
+    raise exception 'form_id and a valid origin_hash are required' using errcode = '22023';
+  end if;
+  if p_limit not between 1 and 1000 or p_window_seconds not between 1 and 86400 then
+    raise exception 'invalid rate limit window' using errcode = '22023';
+  end if;
+
+  insert into public.form_rate_limits (form_id, origin_hash, window_started_at, request_count)
+  values (p_form_id, p_origin_hash, v_now, 1)
+  on conflict (form_id, origin_hash) do update
+    set window_started_at = case
+          when public.form_rate_limits.window_started_at <= v_now - make_interval(secs => p_window_seconds)
+            then v_now
+          else public.form_rate_limits.window_started_at
+        end,
+        request_count = case
+          when public.form_rate_limits.window_started_at <= v_now - make_interval(secs => p_window_seconds)
+            then 1
+          else public.form_rate_limits.request_count + 1
+        end
+    where public.form_rate_limits.window_started_at <= v_now - make_interval(secs => p_window_seconds)
+       or public.form_rate_limits.request_count < p_limit
+  returning true into v_allowed;
+
+  return coalesce(v_allowed, false);
+end;
+$$;
+
+alter table public.profiles enable row level security;
+alter table public.projects enable row level security;
+alter table public.pages enable row level security;
+alter table public.project_hosting enable row level security;
+alter table public.menus enable row level security;
+alter table public.templates enable row level security;
+alter table public.categories enable row level security;
+alter table public.posts enable row level security;
+alter table public.forms enable row level security;
+alter table public.submissions enable row level security;
+alter table public.global_sections enable row level security;
+alter table public.media enable row level security;
+alter table public.intermediario_credito_data enable row level security;
+alter table public.deployments enable row level security;
+alter table public.publication_locks enable row level security;
+alter table public.form_rate_limits enable row level security;
+
+create policy profiles_select on public.profiles for select to authenticated
+  using (id = (select auth.uid()) or public.is_admin());
+create policy profiles_update on public.profiles for update to authenticated
+  using (id = (select auth.uid()) or public.is_admin())
+  with check (id = (select auth.uid()) or public.is_admin());
+
+create policy projects_select on public.projects for select to authenticated
+  using (user_id = (select auth.uid()) or public.is_admin());
+create policy projects_insert_admin on public.projects for insert to authenticated
+  with check (public.is_admin());
+create policy projects_update on public.projects for update to authenticated
+  using (user_id = (select auth.uid()) or public.is_admin())
+  with check (user_id = (select auth.uid()) or public.is_admin());
+create policy projects_delete_admin on public.projects for delete to authenticated
+  using (public.is_admin());
+
+create policy project_hosting_select on public.project_hosting for select to authenticated
+  using (public.can_access_project(project_id));
+
+create policy pages_all on public.pages for all to authenticated
+  using (public.can_access_project(project_id))
+  with check (public.can_access_project(project_id));
+create policy menus_all on public.menus for all to authenticated
+  using (public.can_access_project(project_id))
+  with check (public.can_access_project(project_id));
+create policy templates_all on public.templates for all to authenticated
+  using (public.can_access_project(project_id))
+  with check (public.can_access_project(project_id));
+create policy categories_all on public.categories for all to authenticated
+  using (public.can_access_project(project_id))
+  with check (public.can_access_project(project_id));
+create policy posts_all on public.posts for all to authenticated
+  using (public.can_access_project(project_id))
+  with check (public.can_access_project(project_id));
+create policy forms_all on public.forms for all to authenticated
+  using (public.can_access_project(project_id))
+  with check (public.can_access_project(project_id));
+create policy submissions_select on public.submissions for select to authenticated
+  using (public.can_access_project(project_id));
+create policy submissions_update on public.submissions for update to authenticated
+  using (public.can_access_project(project_id))
+  with check (public.can_access_project(project_id));
+create policy global_sections_all on public.global_sections for all to authenticated
+  using (public.can_access_project(project_id))
+  with check (public.can_access_project(project_id));
+create policy media_all on public.media for all to authenticated
+  using (public.can_access_project(project_id))
+  with check (public.can_access_project(project_id));
+create policy intermediario_credito_data_all on public.intermediario_credito_data
+  for all to authenticated
+  using (user_id = (select auth.uid()) or public.is_admin())
+  with check (user_id = (select auth.uid()) or public.is_admin());
+create policy deployments_select on public.deployments for select to authenticated
+  using (public.can_access_project(project_id));
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('uploads', 'uploads', false, 5242880)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit;
+
+create policy uploads_select on storage.objects for select to authenticated
+  using (
+    bucket_id = 'uploads'
+    and public.can_access_project_path((storage.foldername(name))[1])
+  );
+create policy uploads_insert on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'uploads'
+    and public.can_access_project_path((storage.foldername(name))[1])
+  );
+create policy uploads_update on storage.objects for update to authenticated
+  using (
+    bucket_id = 'uploads'
+    and public.can_access_project_path((storage.foldername(name))[1])
+  )
+  with check (
+    bucket_id = 'uploads'
+    and public.can_access_project_path((storage.foldername(name))[1])
+  );
+create policy uploads_delete on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'uploads'
+    and public.can_access_project_path((storage.foldername(name))[1])
+  );
+
+revoke all on all tables in schema public from anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+
+grant select on public.profiles to authenticated;
+grant update (full_name, company_name, phone, avatar_url, language_preference)
+  on public.profiles to authenticated;
+grant select, insert, delete on public.projects to authenticated;
+grant update (title, description) on public.projects to authenticated;
+grant select, insert, update, delete
+  on public.pages, public.menus, public.templates, public.categories, public.posts,
+     public.forms, public.global_sections, public.media,
+     public.intermediario_credito_data
+  to authenticated;
+grant select on public.submissions to authenticated;
+grant update (viewed_at) on public.submissions to authenticated;
+grant select on public.project_hosting, public.deployments to authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;
+
+grant all on all tables in schema public to service_role;
+
+revoke all on function public.is_admin() from public;
+revoke all on function public.can_access_project(uuid) from public;
+revoke all on function public.can_access_project_path(text) from public;
+revoke all on function public.set_updated_at() from public;
+revoke all on function private.handle_new_user() from public;
+revoke all on function public.publication_media_manifest(uuid) from public, anon, authenticated;
+revoke all on function public.acquire_publication_lock(uuid, uuid, integer) from public;
+revoke all on function public.release_publication_lock(uuid, uuid) from public;
+revoke all on function public.consume_form_rate_limit(uuid, text, integer, integer) from public;
+
+grant execute on function public.is_admin(), public.can_access_project(uuid),
+  public.can_access_project_path(text)
+  to authenticated, service_role;
+grant execute on function public.acquire_publication_lock(uuid, uuid, integer),
+  public.release_publication_lock(uuid, uuid),
+  public.consume_form_rate_limit(uuid, text, integer, integer),
+  public.publication_media_manifest(uuid)
+  to service_role;
