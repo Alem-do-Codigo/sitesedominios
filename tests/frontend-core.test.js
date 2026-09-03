@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import {
+    durableMediaPath,
+    isTemporaryPreviewUrl,
+    loadMediaPreviews,
+    previewMediaUrl,
+} from '../src/utils/mediaRefs.js';
+import { publishPayload, rollbackPayload, domainPayload, invitePayload } from '../src/utils/publishPayloads.js';
+import { publishSite } from '../src/utils/publishService.js';
+import { normalizeUser } from '../src/utils/authUser.js';
+import { createPanelHtmlSanitizer } from '../src/utils/sanitizePanelHtml.js';
+import * as urlUtils from '../src/utils/urlUtils.js';
+
+assert.equal(durableMediaPath('project-id', 'image.png'), 'project-id/image.png');
+assert.equal(durableMediaPath('project-id', 'project-id/image.png'), 'project-id/image.png');
+assert.equal(isTemporaryPreviewUrl('https://example.supabase.co/storage/v1/object/sign/uploads/a?token=x'), true);
+assert.equal(isTemporaryPreviewUrl('project-id/image.png'), false);
+assert.deepEqual(publishPayload({ id: 'p1' }), { projectId: 'p1' });
+assert.deepEqual(rollbackPayload('p1', 'd1'), { projectId: 'p1', deploymentId: 'd1' });
+assert.deepEqual(domainPayload('p1', ' example.pt '), { projectId: 'p1', domain: 'example.pt' });
+assert.deepEqual(invitePayload(' a@b.pt ', ' Ana ', ' Site '), { email: 'a@b.pt', fullName: 'Ana', siteTitle: 'Site' });
+assert.equal(normalizeUser({ app_metadata: { role: 'admin' } }, { role: 'client' }).role, 'admin');
+assert.equal(normalizeUser({ app_metadata: {}, user_metadata: { role: 'admin' } }, { role: 'admin' }).role, 'client');
+
+let sanitizerCall;
+const sanitizePanelHtml = createPanelHtmlSanitizer({
+    sanitize(value, options) {
+        sanitizerCall = { value, options };
+        return '<p>safe</p>';
+    },
+});
+assert.equal(sanitizePanelHtml('<img onerror="alert(1)"><script>alert(1)</script>'), '<p>safe</p>');
+assert.deepEqual(sanitizerCall.options, { USE_PROFILES: { html: true } });
+
+assert.equal(typeof urlUtils.normalizePanelLinkUrl, 'function');
+assert.equal(urlUtils.normalizePanelLinkUrl('javascript:alert(1)'), '#');
+assert.equal(urlUtils.normalizePanelLinkUrl(' JaVaScRiPt:\nalert(1)'), '#');
+assert.equal(urlUtils.normalizePanelLinkUrl('data:text/html,<svg onload=alert(1)>'), '#');
+assert.equal(urlUtils.normalizePanelLinkUrl('vbscript:msgbox(1)'), '#');
+assert.equal(urlUtils.normalizePanelLinkUrl('javascript:alert(1)', ''), '');
+assert.equal(urlUtils.normalizePanelLinkUrl('https://example.pt/path?q=1#top'), 'https://example.pt/path?q=1#top');
+assert.equal(urlUtils.normalizePanelLinkUrl('http://example.pt'), 'http://example.pt');
+assert.equal(urlUtils.normalizePanelLinkUrl('mailto:hello@example.pt'), 'mailto:hello@example.pt');
+assert.equal(urlUtils.normalizePanelLinkUrl('tel:+351910000000'), 'tel:+351910000000');
+assert.equal(urlUtils.normalizePanelLinkUrl('/preview/project/page'), '/preview/project/page');
+assert.equal(urlUtils.normalizePanelLinkUrl('index.html'), 'index.html');
+assert.equal(urlUtils.normalizePanelLinkUrl('#contactos'), '#contactos');
+
+let invoked;
+await publishSite({ id: 'p1' }, {
+    invoke: async (name, body) => {
+        invoked = { name, body };
+        return { ok: true };
+    },
+});
+assert.deepEqual(invoked, { name: 'publish-site', body: { projectId: 'p1' } });
+
+const calls = [];
+const mediaClient = {
+    from(table) {
+        calls.push(['from', table]);
+        return {
+            select(columns) {
+                calls.push(['select', columns]);
+                return {
+                    eq(column, value) {
+                        calls.push(['eq', column, value]);
+                        return Promise.resolve({ data: [{ file_path: 'p1/site/image.png' }], error: null });
+                    },
+                };
+            },
+        };
+    },
+    storage: {
+        from(bucket) {
+            calls.push(['storage', bucket]);
+            return {
+                async createSignedUrls(paths) {
+                    calls.push(['createSignedUrls', paths]);
+                    return { data: [{ path: paths[0], signedUrl: 'https://signed/image.png?token=temporary' }], error: null };
+                },
+            };
+        },
+    },
+};
+
+await loadMediaPreviews(mediaClient, 'p1');
+assert.deepEqual(calls, [
+    ['from', 'media'],
+    ['select', 'file_path'],
+    ['eq', 'project_id', 'p1'],
+    ['storage', 'uploads'],
+    ['createSignedUrls', ['p1/site/image.png']],
+]);
+assert.equal(previewMediaUrl('p1/site/image.png'), 'https://signed/image.png?token=temporary');
+assert.equal(durableMediaPath('p1', 'p1/site/image.png'), 'p1/site/image.png');
+console.log('frontend core: ok');

@@ -1,5 +1,4 @@
 import { normalizeBankName, getFilenameFromUrl } from './urlUtils.js';
-import { renderStoreHeaderHtml, renderStoreVirtualHtml, renderProductDetailHtml } from './store/sectionRenderers.js';
 import { resolveFontTokens } from './fontList.js';
 
 const getImageSeoAttributes = (url, mediaMetadata, altFallback = '') => {
@@ -14,7 +13,7 @@ const getImageSeoAttributes = (url, mediaMetadata, altFallback = '') => {
 const escAttr = (str) => String(str ?? '').replace(/"/g, '&quot;');
 
 // Renders a picked form (context.forms + data.formId) into a real static <form>
-// plus a vanilla-JS submit handler that POSTs directly to the Supabase REST API —
+// plus a vanilla-JS submit handler that POSTs to the public submit-form function —
 // the published site has no React/Supabase-JS runtime, so this can't reuse FormRenderer.jsx.
 const renderContactFormFields = (form, context, sectionUid, style = {}) => {
     if (!form) {
@@ -82,10 +81,8 @@ const renderContactFormFields = (form, context, sectionUid, style = {}) => {
                 inputHtml = `<div>${renderChoiceGroup(field, 'checkbox')}</div>`;
                 break;
             case 'file':
-                inputHtml = `
-                    <input type="file" id="field-${field.id}" name="field-${field.id}" accept="${escAttr(field.accept)}" style="display:block; width:100%; font-size:13px;" />
-                    <p style="font-size:11px; color:#94a3b8; margin-top:4px;">${escAttr(field.accept) || 'Todos os arquivos'} (Máx ${field.maxSize || 5}MB)</p>
-                `;
+            case 'attachment':
+                inputHtml = '<p style="color:#ef4444;">Anexos não são suportados.</p>';
                 break;
             case 'phone':
                 inputHtml = `<input type="tel" id="field-${field.id}" name="field-${field.id}" placeholder="${escAttr(field.placeholder)}" ${field.required ? 'required' : ''} maxlength="15" oninput="window.__cfPhoneMask && window.__cfPhoneMask(this)" style="${inputStyle}" />`;
@@ -110,6 +107,7 @@ const renderContactFormFields = (form, context, sectionUid, style = {}) => {
     return `
         <form id="cf-form-${sectionUid}" data-form-id="${escAttr(form.id)}" style="width:100%; display:flex; flex-direction:column; gap:${fieldsGap}px;">
             ${fieldsHtml}
+            <input name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px" />
             <button type="submit" class="cf-submit-${sectionUid}" style="width:100%; padding:14px; background:${buttonBgColor}; color:${buttonTextColor}; font-weight:${buttonWeight}; font-family:${buttonFont}; border:none; border-radius:${buttonRadius}; cursor:pointer; font-size:${buttonSize}; transition: background-color 0.2s;">${escAttr(settings.submitText) || 'Enviar'}</button>
             <div>
                 <label style="display:flex; align-items:flex-start; gap:8px; font-size:${consentSize}; font-weight:${consentWeight}; line-height:1.5; color:${consentTextColor}; cursor:pointer;">
@@ -147,9 +145,8 @@ const renderContactFormFields = (form, context, sectionUid, style = {}) => {
             var successBox = document.getElementById('cf-success-${sectionUid}');
             var submitErrorEl = form.querySelector('[data-cf-submit-error]');
             var schema = ${JSON.stringify(schema.map(f => ({ id: f.id, type: f.type, required: !!f.required })))};
-            var formSettings = ${JSON.stringify({ redirectUrl: settings.redirectUrl || '', webhookUrl: settings.webhookUrl || '' })};
-            var supabaseUrl = ${JSON.stringify(context.supabaseUrl || '')};
-            var supabaseAnonKey = ${JSON.stringify(context.supabaseAnonKey || '')};
+            var formSettings = ${JSON.stringify({ redirectUrl: settings.redirectUrl || '' })};
+            var submitFormUrl = ${JSON.stringify(context.submitFormUrl || '')};
             var formId = ${JSON.stringify(form.id)};
 
             // Abre o popup global de Documentos Legais (window.blxOpenLegal, definido em
@@ -194,28 +191,6 @@ const renderContactFormFields = (form, context, sectionUid, style = {}) => {
                     } else if (f.type === 'radio') {
                         var checkedRadio = form.querySelector('input[name="field-' + f.id + '"]:checked');
                         val = checkedRadio ? checkedRadio.value : '';
-                    } else if (f.type === 'file') {
-                        var fileInput = form.querySelector('#field-' + f.id);
-                        var file = fileInput && fileInput.files && fileInput.files[0];
-                        if (file) {
-                            try {
-                                var ext = file.name.split('.').pop();
-                                var fileName = Math.random().toString(36).substring(2) + '_' + Date.now() + '.' + ext;
-                                var filePath = formId + '/' + fileName;
-                                var uploadResp = await fetch(supabaseUrl + '/storage/v1/object/form-uploads/' + filePath, {
-                                    method: 'POST',
-                                    headers: { 'apikey': supabaseAnonKey, 'Authorization': 'Bearer ' + supabaseAnonKey, 'Content-Type': file.type || 'application/octet-stream' },
-                                    body: file
-                                });
-                                if (uploadResp.ok) {
-                                    val = { name: file.name, url: supabaseUrl + '/storage/v1/object/public/form-uploads/' + filePath, size: file.size, type: file.type };
-                                }
-                            } catch (err) { console.error('Upload failed:', err); }
-                        }
-                        if (f.required && !val) {
-                            if (errorEl) { errorEl.textContent = 'Este campo é obrigatório'; errorEl.style.display = 'block'; }
-                            hasError = true;
-                        }
                     } else {
                         var input = form.querySelector('#field-' + f.id);
                         val = input ? input.value : '';
@@ -245,26 +220,15 @@ const renderContactFormFields = (form, context, sectionUid, style = {}) => {
                 if (submitBtn) submitBtn.disabled = true;
 
                 try {
-                    var resp = await fetch(supabaseUrl + '/rest/v1/submissions', {
+                    var resp = await fetch(submitFormUrl, {
                         method: 'POST',
                         headers: {
-                            'apikey': supabaseAnonKey,
-                            'Authorization': 'Bearer ' + supabaseAnonKey,
-                            'Content-Type': 'application/json',
-                            'Prefer': 'return=minimal'
+                            'Content-Type': 'application/json'
                         },
-                        body: JSON.stringify({ form_id: formId, data: answers })
+                        body: JSON.stringify({ formId: formId, values: answers, honeypot: form.elements.company_website.value })
                     });
 
                     if (!resp.ok) throw new Error('submit failed');
-
-                    if (formSettings.webhookUrl) {
-                        fetch(formSettings.webhookUrl, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ form_id: formId, submitted_at: new Date().toISOString(), data: answers })
-                        }).catch(function(){});
-                    }
 
                     if (formSettings.redirectUrl) {
                         window.location.href = formSettings.redirectUrl;
@@ -288,7 +252,7 @@ export const renderComponentHtml = (section, context = {}) => {
     if (!section || !section.type) return '';
     const { type, data = {}, style = {}, id } = section;
 
-    const isFullWidthNeeded = ['top_bar', 'navbar', 'store_header', 'header_group', 'footer_group', 'custom_footer'].includes(type);
+    const isFullWidthNeeded = ['top_bar', 'navbar', 'header_group', 'footer_group', 'custom_footer'].includes(type);
     // Scroll-reveal goes on the inner content wrapper, never on the section's own
     // tag — that tag carries the background, and animating it would leave a blank
     // gap where the section's background should already be painted on load.
@@ -474,11 +438,6 @@ export const renderComponentHtml = (section, context = {}) => {
         if (key.includes('Cta2')) return 'button2';
         if (key.includes('Cta') || key.includes('btn')) return 'button';
         if (key.includes('Image')) return 'image';
-        if (key.includes('ShowSearch')) return 'store-search';
-        if (key.includes('ShowCategories')) return 'store-categories';
-        if (key.includes('ShowAuth')) return 'store-auth';
-        if (key.includes('ShowCart')) return 'store-cart';
-        if (key.includes('ShowCepCheck')) return 'store-cep-check';
         return null;
     };
 
@@ -658,10 +617,6 @@ export const renderComponentHtml = (section, context = {}) => {
 
         const sections = Array.isArray(templateContent) ? templateContent : (templateContent?.sections || []);
         return sections.map(s => renderComponentHtml(s, context)).join('');
-    }
-
-    if (type === 'store_header') {
-        return renderStoreHeaderHtml({ data, style, id, context, textColor, getFontFamily, toKebabCase, normalizeImageUrl, getImageSeoAttributes, bgStyle, contentMaxWidth, spacing });
     }
 
     if (type === 'top_bar') {
@@ -1812,7 +1767,7 @@ export const renderComponentHtml = (section, context = {}) => {
         `;
     }
     else if (type === 'blog') {
-        let posts = context?.posts && context.posts.length > 0 ? context.posts : data.posts || [];
+        let posts = Array.isArray(context?.posts) ? context.posts : data.posts || [];
         const count = data.count || 3;
         const categoryId = data.categoryId;
 
@@ -1883,9 +1838,6 @@ export const renderComponentHtml = (section, context = {}) => {
                 </div>
             </div>
         `;
-    }
-    else if (type === 'store_virtual') {
-        innerHtml = renderStoreVirtualHtml({ data, style, id, getFontFamily, escAttr });
     }
     else if (type === 'divided_services') {
         const cards = data.cards || [];
@@ -2148,9 +2100,6 @@ export const renderComponentHtml = (section, context = {}) => {
                 </div>
             </article>
         `;
-    }
-    else if (type === 'product_detail') {
-        innerHtml = renderProductDetailHtml({ data, style, id, context, textColor, getFontFamily, getImageSeoAttributes, escAttr });
     }
     else if (type === 'bancos') {
         const selectedBancos = (context.selectedBancos || []).map(normalizeBankName);

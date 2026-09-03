@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { ChevronDown, Menu, X } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
-import { normalizeImageUrl } from '../utils/urlUtils';
+import { normalizeImageUrl, normalizePanelLinkUrl } from '../utils/urlUtils';
 import SectionRenderer from './SectionRenderer';
 
 // --- Static Block Renderer ---
@@ -42,7 +42,7 @@ const StaticBlock = ({ block, viewMode, projectId }) => {
             return <MenuWidget block={block} projectId={projectId} />;
         }
         if (block.type === 'button') {
-            return <a href={block.actionUrl} style={{ ...visualStyles, display: 'inline-block' }}>{block.content}</a>;
+            return <a href={normalizePanelLinkUrl(block.actionUrl)} style={{ ...visualStyles, display: 'inline-block' }}>{block.content}</a>;
         }
         if (block.type === 'image') {
             return <img src={normalizeImageUrl(block.content)} alt="" style={{ ...visualStyles, maxWidth: '100%', height: 'auto' }} />;

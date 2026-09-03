@@ -119,24 +119,17 @@ const MenuManager = ({ projectId, pages }) => {
                 .eq('id', projectId)
                 .single();
 
-            if (project?.domain) {
+            if (project) {
                 setIsPublishing(true);
                 setPublishProgress(0);
                 setPublishLabel('Republicando o site...');
                 const { publishSite } = await import('../utils/publishService');
-                const result = await publishSite(project, {
-                    onProgress: (pct, label) => {
-                        setPublishProgress(pct);
-                        if (label) setPublishLabel(label);
-                    }
-                });
+                const result = await publishSite(project);
                 if (result.success) {
                     showNotification('Menu salvo e site republicado com sucesso!');
                 } else {
                     showNotification('Menu salvo, mas falhou ao republicar automaticamente: ' + result.message, 'error');
                 }
-            } else {
-                showNotification('Menu salvo com sucesso!');
             }
         } catch (republishErr) {
             console.error('Erro ao republicar após salvar menu:', republishErr);

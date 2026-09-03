@@ -116,6 +116,7 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
     const handleSavePost = async (e) => {
         e.preventDefault();
         const postData = { ...currentPost, project_id: projectId };
+        if (postData.published_at) postData.published_at = new Date(postData.published_at).toISOString();
 
         // Sanitize category_id
         if (!postData.category_id || postData.category_id === '') {
@@ -409,12 +410,12 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                                         <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Data de Publicação</label>
                                         <input
                                             type="datetime-local"
-                                            value={currentPost.published_at ? currentPost.published_at.slice(0, 16) : ''}
+                                            value={currentPost.published_at ? toLocalDatetimeValue(new Date(currentPost.published_at)) : ''}
                                             onChange={e => setCurrentPost({ ...currentPost, published_at: e.target.value })}
                                             min={toLocalDatetimeValue(new Date())}
                                             className="w-full px-4 py-2 rounded-[5px] border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
                                         />
-                                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Preenchida automaticamente ao publicar. Coloque uma data futura para agendar: o post fica marcado como "Agendado" e entra no ar sozinho assim que essa data chegar (checagem automática a cada 30 min).</p>
+                                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Preenchida automaticamente ao publicar. Uma data futura agenda o post; normalmente fica online até dois minutos depois da hora escolhida.</p>
                                     </div>
                                 </div>
                                 <div>

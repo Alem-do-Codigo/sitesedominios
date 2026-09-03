@@ -60,7 +60,8 @@ const PostGrid = ({ block, projectId, viewMode = 'desktop' }) => {
             .limit(limit);
 
         if (!error && data) {
-            setPosts(data);
+            const now = Date.now();
+            setPosts(data.filter(post => !post.published_at || new Date(post.published_at).getTime() <= now));
         }
         setLoading(false);
     };

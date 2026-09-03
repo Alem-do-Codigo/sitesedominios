@@ -152,14 +152,6 @@ export const createBlock = (type, subtype = null) => {
                 styles: { gap: '24px' }
             };
 
-        case 'product-grid':
-            return {
-                ...baseBlock,
-                type: 'product-grid',
-                content: { limit: 4, columns: 4, showPrice: true, buttonText: 'Comprar' },
-                styles: { gap: '16px' }
-            };
-
         case 'customer-auth':
             return {
                 ...baseBlock,

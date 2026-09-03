@@ -15,6 +15,8 @@ import { generateHTML } from '../utils/htmlGenerator';
 import { DndContext, DragOverlay, useSensor, useSensors, PointerSensor, TouchSensor, closestCenter, pointerWithin } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { createBlock } from '../utils/blockFactories';
+import { useMediaPreviews } from '../hooks/useMediaPreviews';
+import { normalizePanelLinkUrl } from '../utils/urlUtils';
 
 
 const DEFAULT_SECTIONS = [
@@ -101,6 +103,7 @@ class ErrorBoundary extends React.Component {
 
 const Editor = () => {
     const { projectId, pageId } = useParams();
+    useMediaPreviews(projectId);
     const [searchParams] = useSearchParams();
     const isTemplate = searchParams.get('type') === 'template';
 
@@ -393,10 +396,10 @@ const Editor = () => {
 
     const loadData = async () => {
         try {
-            // 1. Fetch Project (for settings/FTP)
+            // 1. Fetch Project
             const { data: project, error: projError } = await api
                 .from('projects')
-                .select('*')
+                .select('id,title,description,user_id')
                 .eq('id', projectId)
                 .single();
 
@@ -462,17 +465,13 @@ const Editor = () => {
                 content: { sections, settings: pageSettings }
             }));
 
-            // Also update project updated_at for sorting
-            await api
-                .from('projects')
-                .update({ updated_at: new Date() })
-                .eq('id', projectId);
-
             console.log(`${isTemplate ? 'Template' : 'Page'} saved successfully`);
             setHasUnsavedChanges(false);
+            return true;
         } catch (error) {
             console.error('Error saving:', error);
             alert('Erro ao salvar.');
+            return false;
         } finally {
             setSaving(false);
         }
@@ -481,11 +480,6 @@ const Editor = () => {
     const initiatePublish = () => {
         if (isTemplate) {
             alert('Templates são salvos automaticamente. Não é necessário publicar individualmente.');
-            return;
-        }
-
-        if (!projectData?.domain) {
-            alert('Por favor, configure o Domínio no painel do projeto antes de publicar.');
             return;
         }
 
@@ -510,22 +504,13 @@ const Editor = () => {
         try {
             const { publishSite } = await import('../utils/publishService');
 
-            const result = await publishSite(projectData, {
-                singlePageId: pageId,
-                pageData: pageData,
-                sections: sections,
-                onProgress: (pct, label) => {
-                    setPublishProgress(pct);
-                    if (label) setPublishLabel(label);
-                }
-            });
+            const saved = await handleSave();
+            if (!saved) return;
+
+            const result = await publishSite(projectData);
 
             if (result.success) {
-                let finalUrl = `http://${projectData.domain}/${pageData.slug}.html`;
-                if (pageData.slug === 'index') {
-                    finalUrl = `http://${projectData.domain}/index.html`;
-                }
-                setPublishedUrl(finalUrl);
+                setPublishedUrl(result.url || '');
                 setShowSuccessModal(true);
             } else {
                 throw new Error(result.message);
@@ -616,8 +601,8 @@ const Editor = () => {
                                         confirmText: 'Salvar e Prévia',
                                         cancelText: 'Cancelar',
                                         onConfirm: async () => {
-                                            await handleSave();
-                                            window.open(`/preview/${projectId}/${pageData?.slug}`, '_blank');
+                                            const saved = await handleSave();
+                                            if (saved) window.open(`/preview/${projectId}/${pageData?.slug}`, '_blank');
                                             setConfirmation({ isOpen: false });
                                         }
                                     });
@@ -739,7 +724,7 @@ const Editor = () => {
                                 <div className="flex flex-col gap-3">
                                     {publishedUrl && (
                                         <a
-                                            href={publishedUrl}
+                                            href={normalizePanelLinkUrl(publishedUrl)}
                                             target="_blank"
                                             rel="noreferrer"
                                             className="w-full px-4 py-2 bg-[#1b98e0] text-white rounded-[5px] font-medium hover:bg-[#1683c2] transition-colors"
@@ -784,7 +769,7 @@ const Editor = () => {
                                 activeTab={activeTab}
                                 setActiveTab={setActiveTab}
                                 projectId={projectId}
-                                projectColors={projectData?.project_colors || []}
+                                projectColors={[]}
                             />
                         </div>
 

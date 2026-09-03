@@ -2,15 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { User, Phone, Save, Trash2, AlertTriangle, Upload, ArrowLeft, Sun, Moon, Languages } from 'lucide-react';
-import { useNavigate, Link } from 'react-router-dom';
+import { User, Phone, Save, Upload, ArrowLeft, Sun, Moon, Languages } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import ThemeToggle from '../components/ThemeToggle';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { useLanguage } from '../context/LanguageContext';
 
 const ProfileSettings = () => {
-    const { user, signOut, refreshUser } = useAuth();
-    const navigate = useNavigate();
+    const { user } = useAuth();
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState(null);
 
@@ -21,8 +20,6 @@ const ProfileSettings = () => {
         avatar_url: ''
     });
 
-    const [modalOpen, setModalOpen] = useState(false);
-    const [deleteLoading, setDeleteLoading] = useState(false);
     const { theme, toggleTheme } = useTheme();
     const { language } = useLanguage();
 
@@ -52,59 +49,18 @@ const ProfileSettings = () => {
                 .update({
                     full_name: formData.full_name,
                     phone: formData.phone,
-                    avatar_url: formData.avatar_url,
-                    updated_at: new Date()
+                    avatar_url: formData.avatar_url
                 })
                 .eq('id', user.id);
 
             if (error) throw error;
             setMessage({ type: 'success', text: 'Perfil atualizado com sucesso!' });
 
-            // Refresh auth context without reloading
-            if (refreshUser) {
-                await refreshUser();
-            }
-
         } catch (error) {
             console.error('Error updating profile:', error);
             setMessage({ type: 'error', text: 'Erro ao atualizar perfil.' });
         } finally {
             setLoading(false);
-        }
-    };
-
-    const handleDeleteAccount = async () => {
-        setDeleteLoading(true);
-        try {
-            // 1. Delete all projects (will cascade to pages and menus if configured, else manual)
-            // Ideally schema has CASCADE on pages/menus from projects. 
-            // We'll delete projects where user_id = user.id
-            const { error: projectError } = await api
-                .from('projects')
-                .delete()
-                .eq('user_id', user.id);
-
-            if (projectError) throw projectError;
-
-            // 2. Delete Profile Row (or wipe it if we can't delete)
-            const { error: profileError } = await api
-                .from('profiles')
-                .delete()
-                .eq('id', user.id);
-
-            if (profileError) throw profileError;
-
-            // 3. Sign Out
-            await signOut();
-            navigate('/login');
-            alert('Sua conta foi excluída com sucesso.');
-
-        } catch (error) {
-            console.error('Error deleting account:', error);
-            alert('Erro ao excluir conta: ' + error.message);
-        } finally {
-            setDeleteLoading(false);
-            setModalOpen(false);
         }
     };
 
@@ -239,70 +195,10 @@ const ProfileSettings = () => {
                             </div>
                         </section>
 
-                        <div className="border-t border-slate-100 dark:border-slate-700"></div>
-
-                        {/* Section 2: Excluir Conta */}
-                        <section>
-                            <h2 className="text-lg font-semibold text-red-600 dark:text-red-500 mb-2 flex items-center gap-2">
-                                <AlertTriangle size={20} />
-                                Zona de Perigo
-                            </h2>
-                            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">Ações irreversíveis relacionadas à sua conta.</p>
-
-                            <div className="bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/20 rounded-[5px] p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                                <div>
-                                    <h3 className="font-medium text-red-900 dark:text-red-400">Excluir Conta</h3>
-                                    <p className="text-sm text-red-700 dark:text-red-500/80 mt-1">
-                                        Isso apagará permanentemente todos os seus projetos, páginas e dados pessoais. <br />
-                                        <span className="font-bold">Não é possível desfazer esta ação.</span>
-                                    </p>
-                                </div>
-                                <button
-                                    onClick={() => setModalOpen(true)}
-                                    className="px-4 py-2 bg-white dark:bg-slate-800 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-500 hover:bg-red-600 dark:hover:bg-red-600 hover:text-white dark:hover:text-white rounded-[5px] font-medium transition-colors text-sm whitespace-nowrap shadow-sm"
-                                >
-                                    Excluir minha conta
-                                </button>
-                            </div>
-                        </section>
                     </div>
                 </div>
             </div>
 
-            {/* Confirmation Modal */}
-            {modalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-slate-800 rounded-[5px] shadow-2xl w-full max-w-md p-6 animate-in fade-in zoom-in duration-200 border border-slate-100 dark:border-slate-700">
-                        <div className="text-center">
-                            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 mb-4">
-                                <Trash2 className="h-8 w-8 text-red-600 dark:text-red-500" />
-                            </div>
-                            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Tem certeza absoluta?</h3>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-                                Esta ação não pode ser desfeita. Isso excluirá permanentemente sua conta e removerá todos os seus dados dos nossos servidores.
-                            </p>
-                        </div>
-                        <div className="mt-8 flex gap-3">
-                            <button
-                                type="button"
-                                disabled={deleteLoading}
-                                onClick={() => setModalOpen(false)}
-                                className="flex-1 px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium rounded-[5px] hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                type="button"
-                                disabled={deleteLoading}
-                                onClick={handleDeleteAccount}
-                                className="flex-1 px-4 py-2 bg-red-600 text-white font-medium rounded-[5px] hover:bg-red-700 transition-colors flex items-center justify-center gap-2"
-                            >
-                                {deleteLoading ? 'Excluindo...' : 'Sim, excluir tudo'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 };

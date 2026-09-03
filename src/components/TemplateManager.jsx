@@ -3,11 +3,10 @@ import { api } from '../lib/api';
 import { Plus, Trash2, Edit2, Layout, Sliders, Check, FileText, Star } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-// single_post/single_product allow multiple templates per project, but only one of
-// each is actually used when publishing — see publishService.js (blogTemplate /
-// productTemplate). Header/footer/popup don't need this: they're picked explicitly
+// single_post allows multiple templates per project, but only one is used when
+// publishing. Header/footer/popup don't need this: they're picked explicitly
 // per-page (header_group/footer_group section) or per-button (popup), never ambiguous.
-const SUPPORTS_DEFAULT = new Set(['single_post', 'single_product']);
+const SUPPORTS_DEFAULT = new Set(['single_post']);
 
 const TemplateManager = ({ projectId, pages }) => {
     const navigate = useNavigate();
@@ -130,12 +129,6 @@ const TemplateManager = ({ projectId, pages }) => {
                     <FileText className="w-4 h-4" /> Single Post (Artigos)
                 </button>
                 <button
-                    onClick={() => setActiveTab('single_product')}
-                    className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${activeTab === 'single_product' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
-                >
-                    <FileText className="w-4 h-4" /> Produto Único
-                </button>
-                <button
                     onClick={() => setActiveTab('popup')}
                     className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${activeTab === 'popup' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
                 >
@@ -146,13 +139,13 @@ const TemplateManager = ({ projectId, pages }) => {
             {/* Toolbar */}
             <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
                 <div className="text-sm text-slate-500 dark:text-slate-400">
-                    Gerencie seus modelos de {activeTab === 'header' ? 'cabeçalho' : activeTab === 'footer' ? 'rodapé' : activeTab === 'popup' ? 'popup' : activeTab === 'single_product' ? 'produto' : 'post'} e defina onde eles aparecem.
+                    Gerencie seus modelos de {activeTab === 'header' ? 'cabeçalho' : activeTab === 'footer' ? 'rodapé' : activeTab === 'popup' ? 'popup' : 'post'} e defina onde eles aparecem.
                 </div>
                 <button
                     onClick={() => setIsCreating(true)}
                     className="px-4 py-2 bg-slate-800 text-white rounded-[5px] text-sm hover:bg-slate-900 transition-colors flex items-center gap-2"
                 >
-                    <Plus className="w-4 h-4" /> Novo {activeTab === 'header' ? 'Header' : activeTab === 'footer' ? 'Footer' : activeTab === 'popup' ? 'Popup' : activeTab === 'single_product' ? 'Modelo de Produto' : 'Modelo de Post'}
+                    <Plus className="w-4 h-4" /> Novo {activeTab === 'header' ? 'Header' : activeTab === 'footer' ? 'Footer' : activeTab === 'popup' ? 'Popup' : 'Modelo de Post'}
                 </button>
             </div>
 

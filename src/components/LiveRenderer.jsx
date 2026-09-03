@@ -5,14 +5,14 @@ import PostGrid from './PostGrid';
 import DynamicPostTitle from './DynamicPostTitle';
 import DynamicPostContent from './DynamicPostContent';
 import DynamicFeaturedImage from './DynamicFeaturedImage';
-import ProductGrid from './widgets/ProductGrid';
 import FormWidget from './Editor/FormWidget';
 import FooterRenderer from './FooterRenderer';
 import SectionRenderer from './SectionRenderer';
 
 import { api } from '../lib/api';
 import { X } from 'lucide-react';
-import { normalizeImageUrl, getFilenameFromUrl } from '../utils/urlUtils';
+import { normalizeImageUrl, getFilenameFromUrl, normalizePanelLinkUrl } from '../utils/urlUtils';
+import { sanitizePanelHtml } from '../utils/sanitizePanelHtml';
 
 // --- Recursive Block Renderer (Read-Only) ---
 const LiveBlock = ({ block, projectId, viewMode = 'desktop', onOpenPopup, mediaMetadata = {} }) => {
@@ -83,7 +83,7 @@ const LiveBlock = ({ block, projectId, viewMode = 'desktop', onOpenPopup, mediaM
             }
             return (
                 <a
-                    href={href}
+                    href={normalizePanelLinkUrl(href)}
                     target={block.target || '_self'}
                     rel={block.rel}
                     style={{ ...visualStyles, display: 'inline-block', textDecoration: 'none', cursor: block.linkType === 'popup' ? 'pointer' : 'default' }}
@@ -154,22 +154,6 @@ const LiveBlock = ({ block, projectId, viewMode = 'desktop', onOpenPopup, mediaM
             );
         }
 
-        if (block.type === 'product-grid') {
-            return (
-                <div style={{ width: '100%' }}>
-                    <ProductGrid
-                        projectId={projectId}
-                        filter={block.content?.filter || 'all'}
-                        limit={block.content?.limit || 12}
-                        columns={block.content?.columns || 4}
-                        showPrice={block.content?.showPrice !== false}
-                        buttonColor={block.styles?.buttonColor || '#2563EB'}
-                        buttonText={block.content?.buttonText || 'Comprar'}
-                    />
-                </div>
-            );
-        }
-
         if (block.type === 'post-grid') {
             return (
                 <div style={{ width: '100%' }}>
@@ -210,13 +194,14 @@ const LiveBlock = ({ block, projectId, viewMode = 'desktop', onOpenPopup, mediaM
         let content = block.content;
         if (typeof content === 'object') content = '';
         if (content === '[object Object]') content = '';
+        const safeContent = sanitizePanelHtml(content);
 
         // Render HTML content safely
         if (block.type === 'text') {
-            return <div style={visualStyles} className="[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5" dangerouslySetInnerHTML={{ __html: content }} />;
+            return <div style={visualStyles} className="[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5" dangerouslySetInnerHTML={{ __html: safeContent }} />;
         }
 
-        return <Tag style={visualStyles} dangerouslySetInnerHTML={{ __html: content }} />;
+        return <Tag style={visualStyles} dangerouslySetInnerHTML={{ __html: safeContent }} />;
     };
 
     return (
@@ -352,7 +337,7 @@ const LiveSection = ({ section, projectId, viewMode = 'desktop', onOpenPopup, me
 const LiveRenderer = ({ sections, settings, projectId, pageId, viewMode = 'desktop', menus = [], posts = [], templates = [], selectedBancos = [], mediaMetadata = {} }) => {
     const [popups, setPopups] = React.useState([]);
     const [activePopupId, setActivePopupId] = React.useState(null);
-    const [legalContent, setLegalContent] = React.useState({ privacyPolicyContent: '', termsOfUseContent: '' });
+    const legalContent = { privacyPolicyContent: '', termsOfUseContent: '' };
 
     React.useEffect(() => {
         if (!projectId) return;
@@ -362,16 +347,6 @@ const LiveRenderer = ({ sections, settings, projectId, pageId, viewMode = 'deskt
         };
         fetchPopups();
 
-        const fetchLegalContent = async () => {
-            const { data } = await api.from('projects').select('privacy_policy_content, terms_of_use_content').eq('id', projectId).single();
-            if (data) {
-                setLegalContent({
-                    privacyPolicyContent: data.privacy_policy_content || '',
-                    termsOfUseContent: data.terms_of_use_content || '',
-                });
-            }
-        };
-        fetchLegalContent();
     }, [projectId]);
 
     const activePopup = activePopupId ? popups.find(p => p.id === activePopupId) : null;

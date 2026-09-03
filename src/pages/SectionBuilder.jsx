@@ -14,6 +14,7 @@ import * as LucideIcons from "lucide-react";
 import ColorInput, { DeviceIndicator } from "../components/ColorInput";
 import { publishSite } from "../utils/publishService";
 import { FONT_LIST, ensureGoogleFontsLoaded } from "../utils/fontList";
+import { useMediaPreviews } from "../hooks/useMediaPreviews";
 import {
   ArrowLeft,
   Save,
@@ -58,7 +59,6 @@ import {
   Link,
   Pencil,
   User,
-  ShoppingBag,
   MapPin,
 } from "lucide-react";
 import LoadingSpinner from "../components/LoadingSpinner";
@@ -553,77 +553,6 @@ const SECTION_TEMPLATES = {
       linkFontSize: "15px",
     },
   },
-  store_header: {
-    label: "Cabeçalho da Loja",
-    icon: "ShoppingBag",
-    defaultData: {
-      logoType: "image",
-      logoUrl: "",
-      logoText: "",
-      showSearch: true,
-      searchPlaceholder: "O que você procura?",
-      showCategories: true,
-      showAuth: true,
-      showCart: true,
-      showCepCheck: false,
-      storePageSlug: "loja",
-    },
-    defaultStyle: {
-      backgroundColor: "#ffffff",
-      textColor: "#1e293b",
-      accentColor: "var(--primary-color)",
-      sticky: true,
-      maxWidth: 1140,
-      logoMaxHeight: 36,
-      paddingTop: "16px",
-      paddingBottom: "16px",
-      paddingLeft: "20px",
-      paddingRight: "20px",
-      categoriesTextColor: "#1e293b",
-      categoriesFontWeight: "600",
-      categoriesFontFamily: "",
-      authGreetingColor: "#64748b",
-      authTextColor: "#1e293b",
-      authFontWeight: "700",
-      authFontFamily: "",
-      authIconColor: "var(--primary-color)",
-      authIconTextColor: "#ffffff",
-      searchBgColor: "#f8fafc",
-      searchBorderColor: "#e2e8f0",
-      searchBorderRadius: "8px",
-      searchBorderWidth: "1px",
-      searchTextColor: "#1e293b",
-      searchPlaceholderColor: "#94a3b8",
-      searchFontFamily: "",
-      searchFontWeight: "400",
-      cepCheckTextColor: "#1e293b",
-      cepCheckFontWeight: "600",
-      cartIcon: "ShoppingBag",
-      cartIconSize: 22,
-    },
-  },
-  store_virtual: {
-    label: "Listar Produtos",
-    icon: "",
-    defaultData: {
-      count: 8,
-      filter: "all",
-      buttonText: "Ver Produto",
-      showDiscountBadge: true,
-      showTag: true,
-      showBrand: false,
-      showOldPrice: true,
-      showSidebarFilters: false,
-    },
-    defaultStyle: {
-      paddingTop: "80px",
-      paddingBottom: "80px",
-      backgroundColor: "#ffffff",
-      textColor: "var(--editor-bg-primary)",
-      accentColor: "var(--primary-color)",
-      columns: 4,
-    },
-  },
   rich_text: {
     label: "Texto Personalizado",
     icon: "Type",
@@ -674,26 +603,6 @@ const SECTION_TEMPLATES = {
       maxWidth: 860,
       fontSize: "17px",
       imageRadius: "12px",
-    },
-  },
-  product_detail: {
-    label: "Detalhe do Produto",
-    icon: "ShoppingBag",
-    defaultData: {
-      title: "Nome do Produto",
-      content: "<p>A descrição completa do produto será exibida aqui.</p>",
-      imageUrl: "",
-      buttonText: "Comprar",
-    },
-    defaultStyle: {
-      backgroundColor: "#ffffff",
-      textColor: "#1e293b",
-      accentColor: "var(--primary-color)",
-      paddingTop: "60px",
-      paddingRight: "48px",
-      paddingBottom: "80px",
-      paddingLeft: "48px",
-      maxWidth: 1140,
     },
   },
   bancos: {
@@ -1835,6 +1744,7 @@ const CardEditModal = ({
   openMediaPicker,
   setShowMediaPicker,
   previewMode,
+  projectColors = [],
 }) => {
   const [tab, setTab] = useState("content");
   const tabStyle = (active) => ({
@@ -2399,6 +2309,7 @@ const SectionStyleModal = ({
   Toggle,
   previewMode,
   getResponsiveValue,
+  projectColors = [],
 }) => {
   const [tab, setTab] = useState("background");
   const tabStyle = (active) => ({
@@ -3193,12 +3104,6 @@ const MINI_TITLE_EXTRA_SUFFIXES = ["Bg", "BgOpacity", "Padding"];
 
 // Maps canvas data-type attribute to tree element descriptor
 const getElementFromDataType = (dataType, section) => {
-    // store_virtual dropped Título/Descrição as separate elements (edited via plain
-    // fields in the section panel now, and "Card do Produto" is the only tree item) —
-    // so clicking that heading text in the canvas shouldn't open the old text editor.
-    if (section.type === 'store_virtual' && (dataType === 'title' || dataType === 'description')) {
-        return null;
-    }
     if (dataType === 'mini-title') {
         if (section.data.miniTitle === undefined && section.type !== 'header') return null;
         return { type: 'text', key: 'miniTitle', label: 'Mini Título' };
@@ -3325,6 +3230,7 @@ const sectionLabelStyle = {
 
 const SectionBuilder = () => {
   const { projectId, pageId } = useParams();
+  useMediaPreviews(projectId);
   const navigate = useNavigate();
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -3337,11 +3243,9 @@ const SectionBuilder = () => {
   const [publishProgress, setPublishProgress] = useState(0);
   const [publishLabel, setPublishLabel] = useState("Publicando...");
   const [hasChanges, setHasChanges] = useState(false);
-  const [isConfigured, setIsConfigured] = useState(true);
   const [publishedDomain, setPublishedDomain] = useState(null);
-  const [projectLegalContent, setProjectLegalContent] = useState({ privacyPolicyContent: '', termsOfUseContent: '', legalLinkColor: '' });
-  const isLocalDev = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-  const [templateType, setTemplateType] = useState(null); // 'header' | 'footer' | 'popup' | 'single_post' | 'single_product'
+  const projectLegalContent = { privacyPolicyContent: '', termsOfUseContent: '', legalLinkColor: '' };
+  const [templateType, setTemplateType] = useState(null); // 'header' | 'footer' | 'popup' | 'single_post'
   const [popupWidth, setPopupWidth] = useState(600);
   const [popupHeight, setPopupHeight] = useState(400);
   const [popupBgColor, setPopupBgColor] = useState("#ffffff");
@@ -3399,11 +3303,10 @@ const SectionBuilder = () => {
     "",
     "",
   ]);
-  const [primaryFont, setPrimaryFont] = useState("Roboto");
-  const [secondaryFont, setSecondaryFont] = useState("Roboto");
+  const primaryFont = "Roboto";
+  const secondaryFont = "Roboto";
 
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
-  const [showNoProductsWarning, setShowNoProductsWarning] = useState(false);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [previewMode, setPreviewMode] = useState("desktop"); // desktop | mobile
@@ -3802,13 +3705,6 @@ const SectionBuilder = () => {
       setPageBgColor(resourceData.seo_settings?.page_bg_color || "");
       setBrandColor(resourceData.brand_color || "#1b98e0");
       if (resourceData.project_id) {
-        // Fetch project colors and fonts if we have project_id (pages and templates)
-        const { data: projData } = await api
-          .from("projects")
-          .select("project_colors, primary_font, secondary_font")
-          .eq("id", resourceData.project_id)
-          .single();
-
         // Fetch all pages of the project for link selection
         const { data: pagesData } = await api
           .from("pages")
@@ -3816,38 +3712,9 @@ const SectionBuilder = () => {
           .eq("project_id", resourceData.project_id)
           .order("title", { ascending: true });
         if (pagesData) setProjectPages(pagesData);
-        if (projData) {
-          setProjectColors(
-            projData.project_colors || [resourceData.brand_color || "#1b98e0", "#ffffff", "#1e293b", "#64748b", "", "", "", ""],
-          );
-          if (projData.primary_font) setPrimaryFont(projData.primary_font);
-          if (projData.secondary_font)
-            setSecondaryFont(projData.secondary_font);
-        }
+        setProjectColors([resourceData.brand_color || "#1b98e0", "#ffffff", "#1e293b", "#64748b", "", "", "", ""]);
       } else {
         setProjectColors([resourceData.brand_color || "#1b98e0", "#ffffff", "#1e293b", "#64748b", "", "", "", ""]);
-      }
-
-      // Fetch logged in user profile to check active modules
-      try {
-        const { data: { user } } = await api.auth.getUser();
-        if (user) {
-          const { data: profile } = await api
-            .from("profiles")
-            .select("active_modules")
-            .eq("id", user.id)
-            .single();
-          if (profile && profile.active_modules) {
-            const modules = typeof profile.active_modules === 'string'
-              ? profile.active_modules.split(',').map(m => m.trim()).filter(Boolean)
-              : Array.isArray(profile.active_modules)
-                ? profile.active_modules
-                : [];
-            setUserActiveModules(modules);
-          }
-        }
-      } catch (err) {
-        console.error("Error fetching user profile for active modules:", err);
       }
 
       // Ensure templateType is synced with the resource type if query param is missing or to verify
@@ -3884,18 +3751,23 @@ const SectionBuilder = () => {
       // 2. Load Project to check config
       const { data: projectData } = await api
         .from("projects")
-        .select("domain, db_host, user_id, privacy_policy_content, terms_of_use_content")
+        .select("user_id")
         .eq("id", projectId)
         .single();
 
       if (projectData) {
-        setIsConfigured(!!projectData.domain);
-        setPublishedDomain(projectData.domain || null);
-        setProjectLegalContent({
-          privacyPolicyContent: projectData.privacy_policy_content || '',
-          termsOfUseContent: projectData.terms_of_use_content || '',
-          legalLinkColor: projectData.legal_link_color || '',
-        });
+        const { data: hosting } = await api.from("project_hosting").select("domain,pages_url,status").eq("project_id", projectId).maybeSingle();
+        setPublishedDomain(hosting?.status === "active" && hosting.domain ? hosting.domain : hosting?.pages_url || null);
+        const { data: profile } = await api
+          .from("profiles")
+          .select("active_modules")
+          .eq("id", projectData.user_id)
+          .maybeSingle();
+        setUserActiveModules(
+          typeof profile?.active_modules === "string"
+            ? profile.active_modules.split(",").map((module) => module.trim()).filter(Boolean)
+            : Array.isArray(profile?.active_modules) ? profile.active_modules : [],
+        );
         if (projectData.user_id) {
           try {
             const { data: icData } = await api
@@ -3929,6 +3801,7 @@ const SectionBuilder = () => {
         api
           .from("forms")
           .select("id, title, schema, settings, is_published")
+          .eq("project_id", projectId)
           .order("created_at", { ascending: false }),
         api
           .from("global_sections")
@@ -3941,7 +3814,7 @@ const SectionBuilder = () => {
       if (catsRes.data) setCategories(catsRes.data);
       if (postsRes.data) {
         // Manually map categories since we removed the join query
-        const mappedPosts = postsRes.data.map((post) => ({
+        const mappedPosts = postsRes.data.filter(post => !post.published_at || new Date(post.published_at) <= new Date()).map((post) => ({
           ...post,
           categories: catsRes.data?.find((c) => c.id === post.category_id) || null,
         }));
@@ -3954,7 +3827,7 @@ const SectionBuilder = () => {
 
       // Fetch media metadata
       try {
-        const bucket = import.meta.env.VITE_STORAGE_BUCKET || 'uploads';
+        const bucket = 'uploads';
         const { data: metaData, error: metaError } = await api.storage
           .from(bucket)
           .download(`${projectId}/media_metadata.json`);
@@ -4014,14 +3887,6 @@ const SectionBuilder = () => {
     );
   }, [brandColor]);
 
-  // Redirect if not configured
-  useEffect(() => {
-    if (!loading && !isConfigured) {
-      showNotification("Configuração de infraestrutura pendente. Redirecionando...", "error");
-      navigate(`/project/${projectId}`);
-    }
-  }, [loading, isConfigured, navigate, projectId]);
-
   // Warning before leaving with unsaved changes
   useEffect(() => {
     const handleBeforeUnload = (e) => {
@@ -4039,7 +3904,7 @@ const SectionBuilder = () => {
     // 1. Verificação básica de rede
     if (!navigator.onLine) {
       showNotification("⚠️ Você parece estar offline. Verifique sua conexão com a internet e tente salvar novamente.", "error");
-      return;
+      return false;
     }
 
     // Renova sessão silenciosamente antes de salvar para evitar erro de JWT expirado.
@@ -4104,16 +3969,6 @@ const SectionBuilder = () => {
         }
 
         if (error) throw error;
-
-        // Atualizar timestamp do projeto (não-crítico)
-        try {
-          await api
-            .from("projects")
-            .update({ updated_at: new Date().toISOString() })
-            .eq("id", projectId);
-        } catch (pErr) {
-          console.warn("Erro ao atualizar timestamp do projeto:", pErr);
-        }
 
         // Refresh local page state to update updated_at for the "published" logic
         if (!templateType) {
@@ -4197,24 +4052,12 @@ const SectionBuilder = () => {
         setPublishProgress(0);
         setPublishLabel("Republicando o site...");
         try {
-          const { data: project } = await api
-            .from("projects")
-            .select("*")
-            .eq("id", projectId)
-            .single();
-          if (project?.domain) {
-            const result = await publishSite(project, {
-              onProgress: (pct, label) => {
-                setPublishProgress(pct);
-                if (label) setPublishLabel(label);
-              }
-            });
+          const result = await publishSite({ id: projectId });
             if (result.success) {
               showNotification("Modelo salvo e site republicado com sucesso!", "success");
             } else {
               showNotification("Modelo salvo, mas falhou ao republicar automaticamente: " + result.message, "error");
             }
-          }
         } catch (republishErr) {
           console.error("Erro ao republicar após salvar modelo:", republishErr);
           showNotification("Modelo salvo, mas falhou ao republicar automaticamente: " + republishErr.message, "error");
@@ -4224,6 +4067,7 @@ const SectionBuilder = () => {
       }
 
       setSaving(false);
+      return !lastError;
   };
 
   // Auto-save configurável pelo usuário (Sistema > Auto-save)
@@ -4253,7 +4097,7 @@ const SectionBuilder = () => {
     } catch {
       return undefined;
     }
-  }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loading]);
 
   const handlePublish = async () => {
     setIsPublishing(true);
@@ -4261,25 +4105,16 @@ const SectionBuilder = () => {
     setPublishLabel("Salvando alterações...");
 
     // 1. Save first
-    await handleSave();
+    const saved = await handleSave();
+    if (!saved) {
+      setIsPublishing(false);
+      return;
+    }
 
     // 2. Start Publishing
     setPublishLabel("Preparando publicação...");
     try {
-        // Fetch project for FTP settings
-        const { data: project } = await api.from("projects").select("*").eq("id", projectId).single();
-        if (!project) throw new Error("Projeto não encontrado");
-        setPublishedDomain(project.domain || null);
-
-        const result = await publishSite(project, {
-            singlePageId: pageId,
-            pageData: page,
-            sections: sections,
-            onProgress: (pct, label) => {
-                setPublishProgress(pct);
-                if (label) setPublishLabel(label);
-            }
-        });
+        const result = await publishSite({ id: projectId });
 
         if (!result.success) throw new Error(result.message);
 
@@ -4295,15 +4130,6 @@ const SectionBuilder = () => {
             .eq("id", pageId);
 
         if (updateError) throw updateError;
-
-        // Also mark the project itself as published, so the Dashboard's status
-        // (which tracks projects.is_published/published_at independently from
-        // this page's own seo_settings.last_published_at) doesn't keep showing
-        // "Não Publicado" after a page-level publish.
-        await api
-            .from("projects")
-            .update({ is_published: true, published_at: newSeoSettings.last_published_at })
-            .eq("id", projectId);
 
         // Update local state
         setPage(prev => ({ ...prev, seo_settings: newSeoSettings }));
@@ -4612,17 +4438,6 @@ const SectionBuilder = () => {
   };
 
   const addSection = async (type) => {
-    if (type === "store_virtual") {
-      const { count, error } = await api
-        .from("products")
-        .select("id", { count: "exact", head: true })
-        .eq("project_id", projectId);
-      if (!error && (count || 0) === 0) {
-        setShowNoProductsWarning(true);
-        return;
-      }
-    }
-
     const template = SECTION_TEMPLATES[type];
     const newSection = {
       id: uuidv4(),
@@ -5172,7 +4987,6 @@ const SectionBuilder = () => {
                   selectedElement.key !== "images" &&
                   !((s.type === "divided_services" || s.type === "services") && selectedElement.key === "cards") &&
                   !(s.type === "blog" && selectedElement.key === "posts") &&
-                  !(s.type === "store_header" && selectedElement.key === "logoUrl") &&
                   selectedElement.type !== "richtext" &&
                   selectedElement.type !== "info" && (
                   <button
@@ -5321,56 +5135,6 @@ const SectionBuilder = () => {
           </div>
         );
       })()}
-
-      {s.type === "store_header" && (
-        <div style={{ background: "var(--editor-bg-secondary)", padding: "16px", borderRadius: "5px", border: "1px solid var(--editor-border)" }}>
-          <label style={sectionLabelStyle}>Cabeçalho da Loja</label>
-          <p style={{ fontSize: "11px", color: "var(--editor-text-secondary)", marginTop: 0, marginBottom: "12px" }}>
-            Selecione um item (Logotipo, Barra de Pesquisa, Categorias, Cadastrar/Entrar, Cesta) na árvore de camadas para configurar seu conteúdo e estilo individualmente.
-          </p>
-          <label style={{ display: "block", fontSize: "11px", color: "var(--editor-text-secondary)", marginBottom: "6px" }}>
-            Página do Catálogo
-          </label>
-          {(() => {
-            const currentSlug = s.data.storePageSlug || "";
-            const matchesExisting = projectPages.some((p) => p.slug === currentSlug);
-            return (
-              <select
-                value={currentSlug}
-                onChange={(e) => updateSectionData(s.id, "storePageSlug", e.target.value)}
-                style={{ width: "100%", padding: "10px 12px", fontSize: "13px", border: "1px solid var(--editor-border)", borderRadius: "5px", outline: "none", background: "var(--editor-bg-primary)", color: "var(--editor-text-main)", boxSizing: "border-box" }}
-              >
-                <option value="">— Selecionar página —</option>
-                {currentSlug && !matchesExisting && (
-                  <option value={currentSlug}>{currentSlug} (página não encontrada)</option>
-                )}
-                {projectPages.map((p) => (
-                  <option key={p.id} value={p.slug}>{p.title || p.slug}</option>
-                ))}
-              </select>
-            );
-          })()}
-          <p style={{ fontSize: "11px", color: "var(--editor-text-secondary)", marginTop: "6px", marginBottom: 0 }}>
-            Escolha a página que tem a vitrine de produtos ("Listar Produtos") — a busca e as categorias do cabeçalho levam pra lá.
-          </p>
-        </div>
-      )}
-
-      {s.type === "store_virtual" && (
-        <div style={{ background: "var(--editor-bg-secondary)", padding: "16px", borderRadius: "5px", border: "1px solid var(--editor-border)", display: "flex", flexDirection: "column", gap: "10px" }}>
-          <label style={sectionLabelStyle}>Filtros da Vitrine</label>
-          <Toggle
-            label="Mostrar filtros laterais"
-            checked={s.data.showSidebarFilters === true}
-            onChange={(v) => updateSectionData(s.id, "showSidebarFilters", v)}
-          />
-          {s.data.showSidebarFilters === true && (
-            <p style={{ fontSize: "11px", color: "var(--editor-text-secondary)", margin: 0 }}>
-              Com os filtros ativados, todos os produtos ativos da loja são exibidos (o campo "Quantidade de Produtos" deixa de se aplicar).
-            </p>
-          )}
-        </div>
-      )}
 
       <div
         style={{
@@ -6471,15 +6235,9 @@ const SectionBuilder = () => {
     const footerColHideKey = isFooterCol
       ? `hide${el.colField.charAt(0).toUpperCase() + el.colField.slice(1)}`
       : null;
-    // store-search/categories/auth/cart don't use a separate hideX flag — their
-    // own el.key (showSearch, showCategories, showAuth, showCart) already IS the
-    // on/off flag, so "Ocultar no Geral" just toggles that flag directly instead.
-    const isStoreToggleEl = ["store-search", "store-categories", "store-auth", "store-cart", "store-cep-check"].includes(el.type);
-    const isHidden = isStoreToggleEl
-      ? s.data[el.key] === false
-      : isFooterCol
-        ? (s.data.columns?.[el.colIndex]?.[footerColHideKey] === true)
-        : s.data[hideKey] === true;
+    const isHidden = isFooterCol
+      ? (s.data.columns?.[el.colIndex]?.[footerColHideKey] === true)
+      : s.data[hideKey] === true;
 
     const containerStyle = {
       marginBottom: "16px",
@@ -6499,8 +6257,6 @@ const SectionBuilder = () => {
 
     if (activeEditTab === "advanced") {
       if ((s.type === "gallery" || s.type === "bancos" || s.type === "carrocel_imagens") && el.key === "images") return null;
-      // Logo do Cabeçalho da Loja deve estar sempre visível — não tem aba Avançado.
-      if (s.type === "store_header" && el.key === "logoUrl") return null;
       const isHiddenDesk = s.style?.[`hideOnDesktop${prefix}`] === true;
       const isHiddenMob = s.style?.[`hideOnMobile${prefix}`] === true;
 
@@ -6515,9 +6271,7 @@ const SectionBuilder = () => {
                 label="Ocultar no Geral"
                 checked={isHidden}
                 onChange={(v) =>
-                  isStoreToggleEl
-                    ? updateSectionData(s.id, el.key, !v)
-                    : isFooterCol
+                  isFooterCol
                       ? updateFooterColumn(s.id, el.colIndex, footerColHideKey, v)
                       : updateSectionData(s.id, hideKey, v)
                 }
@@ -6611,101 +6365,6 @@ const SectionBuilder = () => {
                 onChange={(e) => updateSectionStyle(s.id, "contentMaxWidth", Number(e.target.value))}
                 style={{ width: "100%", accentColor: "var(--primary-color)" }} />
             </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (activeEditTab === "style" && el.type === "store-product-card") {
-      const shadowOptions = [
-        { value: "none", label: "Nenhuma" },
-        { value: "sm", label: "Leve" },
-        { value: "md", label: "Média" },
-        { value: "lg", label: "Forte" },
-      ];
-      const textStyleGroup = (label, prefix, defaults) => (
-        <div style={containerStyle} key={prefix}>
-          <label style={subLabelStyle}>{label}</label>
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <FontFamilyInput label="Fonte" value={s.style[`${prefix}Font`] || ""} onChange={(v) => updateSectionStyle(s.id, `${prefix}Font`, v)} />
-            <FontWeightInput label="Peso" value={s.style[`${prefix}Weight`] || defaults.weight} onChange={(v) => updateSectionStyle(s.id, `${prefix}Weight`, v)} />
-            <ColorInput presets={projectColors} label="Cor" value={s.style[`${prefix}Color`] || defaults.color} onChange={(v) => updateSectionStyle(s.id, `${prefix}Color`, v)} />
-          </div>
-        </div>
-      );
-
-      return (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <div style={containerStyle}>
-            <label style={subLabelStyle}>Borda e Sombra</label>
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <FontSizeInput label="Espessura da Borda" value={s.style.productCardBorderWidth || "1px"} onChange={(v) => updateSectionStyle(s.id, "productCardBorderWidth", v)} min={0} max={20} />
-              <ColorInput presets={projectColors} label="Cor da Borda" value={s.style.productCardBorderColor || "#e2e8f0"} onChange={(v) => updateSectionStyle(s.id, "productCardBorderColor", v)} />
-              <FontSizeInput label="Raio da Borda" value={s.style.productCardBorderRadius || "12px"} onChange={(v) => updateSectionStyle(s.id, "productCardBorderRadius", v)} min={0} max={60} />
-              <div>
-                <label style={{ display: "block", fontSize: "11px", color: "var(--editor-text-secondary)", marginBottom: "6px" }}>Sombra</label>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "6px" }}>
-                  {shadowOptions.map((opt) => (
-                    <button key={opt.value} onClick={() => updateSectionStyle(s.id, "productCardShadow", opt.value)}
-                      style={{ padding: "8px 4px", fontSize: "11px", borderRadius: "5px", border: "1px solid var(--editor-border)", fontWeight: "700", background: (s.style.productCardShadow || "none") === opt.value ? "var(--primary-color)" : "var(--editor-bg-primary)", color: (s.style.productCardShadow || "none") === opt.value ? "white" : "#64748b", cursor: "pointer" }}
-                    >{opt.label}</button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {textStyleGroup("Nome do Produto", "productCardTitle", { weight: "600", color: "#1e293b" })}
-          {textStyleGroup("Marca", "productCardBrand", { weight: "400", color: "#94a3b8" })}
-          {textStyleGroup("Preço Riscado", "productCardOldPrice", { weight: "400", color: "#94a3b8" })}
-          {textStyleGroup("Preço Atual", "productCardPrice", { weight: "700", color: "#0f172a" })}
-
-          <div style={containerStyle}>
-            <label style={subLabelStyle}>Botão Comprar</label>
-            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <FontFamilyInput label="Fonte" value={s.style.productCardBtnFont || ""} onChange={(v) => updateSectionStyle(s.id, "productCardBtnFont", v)} />
-                <FontWeightInput label="Peso" value={s.style.productCardBtnWeight || "700"} onChange={(v) => updateSectionStyle(s.id, "productCardBtnWeight", v)} />
-              </div>
-              <FontSizeInput label="Tamanho do Texto" value={s.style.productCardBtnSize || "13px"} onChange={(v) => updateSectionStyle(s.id, "productCardBtnSize", v)} min={10} max={24} />
-              <FontSizeInput label="Raio da Borda" value={s.style.productCardBtnRadius || "8px"} onChange={(v) => updateSectionStyle(s.id, "productCardBtnRadius", v)} min={0} max={100} />
-              <div style={{ borderTop: "1px solid var(--editor-border)", paddingTop: "16px" }}>
-                <label style={subLabelStyle}>Bordas e Cores</label>
-                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  <FontSizeInput label="Espessura da Borda" value={s.style.productCardBtnBorderWidth || "0px"} onChange={(v) => updateSectionStyle(s.id, "productCardBtnBorderWidth", v)} min={0} max={20} />
-                  <ColorInput presets={projectColors} label="Cor da Borda" value={s.style.productCardBtnBorderColor || "transparent"} onChange={(v) => updateSectionStyle(s.id, "productCardBtnBorderColor", v)} />
-                  <ColorInput presets={projectColors} label="Cor do Texto" value={s.style.productCardBtnTextColor || "#ffffff"} onChange={(v) => updateSectionStyle(s.id, "productCardBtnTextColor", v)} />
-                  <ColorInput presets={projectColors} label="Cor do Fundo" value={s.style.productCardBtnBgColor || s.style.accentColor || "#1e293b"} onChange={(v) => updateSectionStyle(s.id, "productCardBtnBgColor", v)} />
-                </div>
-              </div>
-              <div style={{ borderTop: "1px solid var(--editor-border)", paddingTop: "16px" }}>
-                <label style={subLabelStyle}>Estado Hover</label>
-                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  <FontSizeInput label="Espessura da Borda Hover" value={s.style.productCardBtnHoverBorderWidth || "0px"} onChange={(v) => updateSectionStyle(s.id, "productCardBtnHoverBorderWidth", v)} min={0} max={20} />
-                  <ColorInput presets={projectColors} label="Cor da Borda Hover" value={s.style.productCardBtnHoverBorderColor || "transparent"} onChange={(v) => updateSectionStyle(s.id, "productCardBtnHoverBorderColor", v)} />
-                  <ColorInput presets={projectColors} label="Cor do Texto Hover" value={s.style.productCardBtnHoverColor || ""} onChange={(v) => updateSectionStyle(s.id, "productCardBtnHoverColor", v)} />
-                  <ColorInput presets={projectColors} label="Cor do Fundo Hover" value={s.style.productCardBtnHoverBgColor || ""} onChange={(v) => updateSectionStyle(s.id, "productCardBtnHoverBgColor", v)} />
-                </div>
-              </div>
-              <SpacingInput
-                label="Espaçamento Interno"
-                type="productCardBtnPadding"
-                values={previewMode === "mobile" ? (s.style?.mobile || {}) : s.style}
-                device={previewMode}
-                onChange={(vals) => { Object.entries(vals).forEach(([k, v]) => updateSectionStyle(s.id, k, v)); }}
-              />
-            </div>
-          </div>
-
-          <div style={containerStyle}>
-            <label style={subLabelStyle}>Espaçamento Interno do Card</label>
-            <SpacingInput
-              label="Espaçamento Interno"
-              type="productCardPadding"
-              values={previewMode === "mobile" ? (s.style?.mobile || {}) : s.style}
-              device={previewMode}
-              onChange={(vals) => { Object.entries(vals).forEach(([k, v]) => updateSectionStyle(s.id, k, v)); }}
-            />
           </div>
         </div>
       );
@@ -9219,7 +8878,7 @@ const SectionBuilder = () => {
             </div>
       )}
 
-          {el.type === "media" && (s.type === "navbar" || s.type === "store_header") && (
+          {el.type === "media" && s.type === "navbar" && (
             <div style={containerStyle}>
               <label style={subLabelStyle}>
                 {(s.data.logoType || "image") === "image" ? "Tamanho do Logotipo" : "Tipografia do Logo Texto"}
@@ -9268,104 +8927,7 @@ const SectionBuilder = () => {
             </div>
           )}
 
-          {el.type === "store-search" && (
-            <div style={containerStyle}>
-              <label style={subLabelStyle}>Input de Pesquisa</label>
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <ColorInput presets={projectColors} label="Cor de Fundo" value={s.style.searchBgColor || "#f8fafc"} onChange={(v) => updateSectionStyle(s.id, "searchBgColor", v)} />
-                <ColorInput presets={projectColors} label="Cor da Borda" value={s.style.searchBorderColor || "#e2e8f0"} onChange={(v) => updateSectionStyle(s.id, "searchBorderColor", v)} />
-                <FontSizeInput label="Espessura da Borda" value={s.style.searchBorderWidth || "1px"} onChange={(v) => updateSectionStyle(s.id, "searchBorderWidth", v)} min={0} max={10} />
-                <FontSizeInput label="Raio da Borda" value={s.style.searchBorderRadius || "8px"} onChange={(v) => updateSectionStyle(s.id, "searchBorderRadius", v)} min={0} max={50} />
-                <div style={{ borderTop: "1px solid var(--editor-border)", paddingTop: "12px" }}>
-                  <ColorInput presets={projectColors} label="Cor do Texto Digitado" value={s.style.searchTextColor || "#1e293b"} onChange={(v) => updateSectionStyle(s.id, "searchTextColor", v)} />
-                  <div style={{ marginTop: "12px" }}>
-                    <ColorInput presets={projectColors} label="Cor do Placeholder" value={s.style.searchPlaceholderColor || "#94a3b8"} onChange={(v) => updateSectionStyle(s.id, "searchPlaceholderColor", v)} />
-                  </div>
-                  <div style={{ marginTop: "12px" }}>
-                    <FontWeightInput label="Peso" value={s.style.searchFontWeight || "400"} onChange={(v) => updateSectionStyle(s.id, "searchFontWeight", v)} />
-                  </div>
-                  <div style={{ marginTop: "12px" }}>
-                    <FontFamilyInput label="Fonte" value={s.style.searchFontFamily || ""} onChange={(v) => updateSectionStyle(s.id, "searchFontFamily", v)} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {el.type === "store-categories" && (
-            <div style={containerStyle}>
-              <label style={subLabelStyle}>Texto "Categorias"</label>
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <ColorInput presets={projectColors} label="Cor do Texto" value={s.style.categoriesTextColor || "#1e293b"} onChange={(v) => updateSectionStyle(s.id, "categoriesTextColor", v)} />
-                <FontWeightInput label="Peso" value={s.style.categoriesFontWeight || "600"} onChange={(v) => updateSectionStyle(s.id, "categoriesFontWeight", v)} />
-                <FontFamilyInput label="Fonte" value={s.style.categoriesFontFamily || ""} onChange={(v) => updateSectionStyle(s.id, "categoriesFontFamily", v)} />
-              </div>
-            </div>
-          )}
-
-          {el.type === "store-auth" && (
-            <div style={containerStyle}>
-              <label style={subLabelStyle}>Bloco "Entrar / Cadastrar"</label>
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <ColorInput presets={projectColors} label="Cor do Ícone (fundo)" value={s.style.authIconColor || "var(--primary-color)"} onChange={(v) => updateSectionStyle(s.id, "authIconColor", v)} />
-                <ColorInput presets={projectColors} label="Cor do Ícone (símbolo)" value={s.style.authIconTextColor || "#ffffff"} onChange={(v) => updateSectionStyle(s.id, "authIconTextColor", v)} />
-                <ColorInput presets={projectColors} label='Cor de "Bem-vindo(a),"' value={s.style.authGreetingColor || "#64748b"} onChange={(v) => updateSectionStyle(s.id, "authGreetingColor", v)} />
-                <ColorInput presets={projectColors} label='Cor de "Cadastrar ou Entrar"' value={s.style.authTextColor || "#1e293b"} onChange={(v) => updateSectionStyle(s.id, "authTextColor", v)} />
-                <FontWeightInput label="Peso" value={s.style.authFontWeight || "700"} onChange={(v) => updateSectionStyle(s.id, "authFontWeight", v)} />
-                <FontFamilyInput label="Fonte" value={s.style.authFontFamily || ""} onChange={(v) => updateSectionStyle(s.id, "authFontFamily", v)} />
-              </div>
-            </div>
-          )}
-
-          {el.type === "store-cart" && (
-            <div style={containerStyle}>
-              <label style={subLabelStyle}>Ícone da Cesta</label>
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "11px", color: "var(--editor-text-secondary)", marginBottom: "6px" }}>Ícone</label>
-                  <button
-                    onClick={() => {
-                      setIconPickingTarget({ sectionId: s.id, cardIndex: -1, dataKey: "cartIcon" });
-                      setShowIconPicker(true);
-                    }}
-                    style={{ width: "100%", padding: "12px", background: "var(--editor-bg-secondary)", border: "1px solid var(--editor-border)", borderRadius: "5px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
-                  >
-                    {LucideIcons[s.style?.cartIcon || "ShoppingBag"] ? (
-                      React.createElement(LucideIcons[s.style?.cartIcon || "ShoppingBag"], { size: 20, color: s.style?.accentColor || "var(--primary-color)" })
-                    ) : (
-                      <LucideIcons.ShoppingBag size={20} />
-                    )}
-                    <span style={{ fontSize: "11px", fontWeight: "700", color: "var(--primary-color)" }}>MUDAR</span>
-                  </button>
-                </div>
-                <ColorInput presets={projectColors} label="Cor do Ícone" value={s.style.accentColor || "var(--primary-color)"} onChange={(v) => updateSectionStyle(s.id, "accentColor", v)} />
-                <div>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-                    <label style={{ fontSize: "11px", color: "var(--editor-text-secondary)" }}>Tamanho do Ícone</label>
-                    <span style={{ fontSize: "12px", fontWeight: "800", color: "var(--primary-color)" }}>{s.style.cartIconSize || 22}px</span>
-                  </div>
-                  <input
-                    type="range" min="14" max="48" step="1"
-                    value={s.style.cartIconSize || 22}
-                    onChange={(e) => updateSectionStyle(s.id, "cartIconSize", Number(e.target.value))}
-                    style={{ width: "100%", accentColor: "var(--primary-color)" }}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {el.type === "store-cep-check" && (
-            <div style={containerStyle}>
-              <label style={subLabelStyle}>Verificar CEP</label>
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <ColorInput presets={projectColors} label="Cor do Texto" value={s.style.cepCheckTextColor || "#1e293b"} onChange={(v) => updateSectionStyle(s.id, "cepCheckTextColor", v)} />
-                <FontWeightInput label="Peso" value={s.style.cepCheckFontWeight || "600"} onChange={(v) => updateSectionStyle(s.id, "cepCheckFontWeight", v)} />
-              </div>
-            </div>
-          )}
-
-          {el.type === "media" && s.type !== "navbar" && s.type !== "store_header" && (
+          {el.type === "media" && s.type !== "navbar" && (
             <div style={containerStyle}>
               <label style={subLabelStyle}>Estilo da Imagem / Mídia</label>
               <div
@@ -9675,84 +9237,6 @@ const SectionBuilder = () => {
     // CONTENT TAB
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        {el.type === "store-search" && (
-          <div style={containerStyle}>
-            <label style={subLabelStyle}>Barra de Pesquisa</label>
-            <label style={{ display: "block", fontSize: "11px", color: "var(--editor-text-secondary)", marginBottom: "6px" }}>Texto de Placeholder</label>
-            <input
-              value={s.data.searchPlaceholder || ""}
-              onChange={(e) => updateSectionData(s.id, "searchPlaceholder", e.target.value)}
-              placeholder="O que você procura?"
-              style={{ width: "100%", padding: "10px 12px", fontSize: "13px", border: "1px solid var(--editor-border)", borderRadius: "5px", outline: "none", background: "var(--editor-bg-secondary)", color: "var(--editor-text-main)", boxSizing: "border-box" }}
-            />
-          </div>
-        )}
-
-        {el.type === "store-categories" && (
-          <div style={containerStyle}>
-            <label style={subLabelStyle}>Categorias</label>
-            <p style={{ fontSize: "12px", color: "var(--editor-text-secondary)", margin: 0 }}>
-              Este elemento não possui opções de conteúdo. Use a aba "Avançado" para ocultá-lo.
-            </p>
-          </div>
-        )}
-
-        {el.type === "store-auth" && (
-          <div style={containerStyle}>
-            <label style={subLabelStyle}>Cadastrar / Entrar</label>
-            <p style={{ fontSize: "12px", color: "var(--editor-text-secondary)", margin: 0 }}>
-              Este elemento não possui opções de conteúdo. Use a aba "Avançado" para ocultá-lo.
-            </p>
-          </div>
-        )}
-
-        {el.type === "store-cart" && (
-          <div style={containerStyle}>
-            <label style={subLabelStyle}>Cesta</label>
-            <p style={{ fontSize: "12px", color: "var(--editor-text-secondary)", margin: 0 }}>
-              Este elemento não possui opções de conteúdo. Use a aba "Avançado" para ocultá-lo.
-            </p>
-          </div>
-        )}
-
-        {el.type === "store-product-card" && (
-          <div style={containerStyle}>
-            <label style={subLabelStyle}>Card do Produto</label>
-            <p style={{ fontSize: "11px", color: "var(--editor-text-secondary)", margin: "0 0 12px" }}>
-              Escolha o que aparece em cada card de produto da vitrine.
-            </p>
-            <Toggle
-              label="Badge de Desconto (%)"
-              checked={s.data.showDiscountBadge !== false}
-              onChange={(v) => updateSectionData(s.id, "showDiscountBadge", v)}
-            />
-            <Toggle
-              label="Tag do Produto"
-              checked={s.data.showTag !== false}
-              onChange={(v) => updateSectionData(s.id, "showTag", v)}
-            />
-            <Toggle
-              label="Marca"
-              checked={s.data.showBrand === true}
-              onChange={(v) => updateSectionData(s.id, "showBrand", v)}
-            />
-            <Toggle
-              label="Preço Antigo Riscado"
-              checked={s.data.showOldPrice !== false}
-              onChange={(v) => updateSectionData(s.id, "showOldPrice", v)}
-            />
-          </div>
-        )}
-
-        {el.type === "store-cep-check" && (
-          <div style={containerStyle}>
-            <label style={subLabelStyle}>Verificar CEP</label>
-            <p style={{ fontSize: "12px", color: "var(--editor-text-secondary)", margin: 0 }}>
-              Este elemento não possui opções de conteúdo. Use a aba "Avançado" para ocultá-lo. As faixas de CEP atendidas são configuradas em Configurações da Loja &rarr; Área de Entrega. No site publicado, ele só aparece para visitantes que ainda não estão logados.
-            </p>
-          </div>
-        )}
-
         {el.type === "text" && (
           <div style={containerStyle}>
             <label style={subLabelStyle}>Texto do {el.label}</label>
@@ -12007,7 +11491,7 @@ const SectionBuilder = () => {
               {templateType === "popup"
                 ? (pageTitle || "Popup")
                 : templateType
-                  ? (pageTitle || ({ footer: "Rodapé", header: "Cabeçalho", single_post: "Modelo de Post", single_product: "Modelo de Produto" }[templateType] || "Modelo"))
+                  ? (pageTitle || ({ footer: "Rodapé", header: "Cabeçalho", single_post: "Modelo de Post" }[templateType] || "Modelo"))
                   : (pageTitle || "Section Builder")}
             </div>
             <div style={{ fontSize: "11px", color: "#64748b" }}>
@@ -12115,7 +11599,8 @@ const SectionBuilder = () => {
                     !page?.slug || page.slug === "index" || (!hasIndexPage && page.slug === "home")
                       ? "index.html"
                       : `${page.slug}.html`;
-                  window.open(`http://${publishedDomain}/${fileName}`, "_blank");
+                  const origin = publishedDomain.startsWith('http') ? publishedDomain : `https://${publishedDomain}`;
+                  window.open(`${origin.replace(/\/$/, '')}/${fileName}`, "_blank");
                 }}
                 disabled={!canView}
                 title={canView ? "Ver página publicada" : "Publique a página para poder visualizá-la"}
@@ -12207,42 +11692,6 @@ const SectionBuilder = () => {
                 <LucideIcons.Upload style={{ width: 14, height: 14 }} />
               )}
               {isPublishing ? "Publicando..." : "Publicar"}
-            </button>
-          )}
-          {!templateType && isLocalDev && (
-            <button
-              onClick={() => {
-                if (!publishedDomain) {
-                  showNotification("Publique a página primeiro para gerar a URL de preview.", "error");
-                  return;
-                }
-                // Espelha a regra de nomeação do publishService.js: sem página "index" no
-                // projeto, a página "home" é quem vira o index.html publicado.
-                const hasIndexPage = (projectPages || []).some((p) => p.slug === "index");
-                const fileName =
-                  !page?.slug || page.slug === "index" || (!hasIndexPage && page.slug === "home")
-                    ? "index.html"
-                    : `${page.slug}.html`;
-                window.open(`http://localhost:3001/preview/${publishedDomain}/${fileName}`, "_blank");
-              }}
-              title="Abre a página publicada localmente (localhost:3001) — só aparece rodando em localhost"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                padding: "10px 20px",
-                background: isDark ? "rgba(30,41,59,0.5)" : "#fff",
-                color: "#16a34a",
-                border: "1px solid #16a34a",
-                borderRadius: "5px",
-                cursor: "pointer",
-                fontSize: "13px",
-                fontWeight: "700",
-                transition: "all 0.2s",
-              }}
-            >
-              <LucideIcons.Eye style={{ width: 14, height: 14 }} />
-              Preview
             </button>
           )}
         </div>
@@ -12656,27 +12105,20 @@ const SectionBuilder = () => {
                           templateType === "single_post" || page?.type === "single_post";
                         const isPopupTemplate =
                           templateType === "popup" || page?.type === "popup";
-                        const isSingleProduct =
-                          templateType === "single_product" || page?.type === "single_product";
-
                         if (isHeaderTemplate)
-                          return type === "top_bar" || type === "navbar" || type === "store_header";
+                          return type === "top_bar" || type === "navbar";
                         if (isFooterTemplate) return type === "custom_footer" || type === "rich_text";
-                        if (isSingleProduct)
-                          return type !== "top_bar" && type !== "navbar" && type !== "store_header" && type !== "custom_footer" && type !== "article";
                         if (isSinglePost)
-                          return type !== "top_bar" && type !== "navbar" && type !== "store_header" && type !== "custom_footer" && type !== "product_detail";
+                          return type !== "top_bar" && type !== "navbar" && type !== "custom_footer";
                         if (isPopupTemplate)
                           return type === "rich_text";
 
-                        // Regular pages: show everything EXCEPT header/footer pieces, article and product_detail
+                        // Regular pages exclude header/footer pieces and article templates.
                         return (
                           type !== "top_bar" &&
                           type !== "navbar" &&
-                          type !== "store_header" &&
                           type !== "custom_footer" &&
-                          type !== "article" &&
-                          type !== "product_detail"
+                          type !== "article"
                         );
                       })
                       .map(([type, tmpl]) => (
@@ -12862,14 +12304,6 @@ const SectionBuilder = () => {
                           treeElements.push({ type: "button", key: "navBtn1Text", label: "Botão CTA 1" });
                           treeElements.push({ type: "button", key: "navBtn2Text", label: "Botão CTA 2" });
                         }
-                        if (s.type === "store_header") {
-                          treeElements.push({ type: "media", key: "logoUrl", label: "Logotipo" });
-                          treeElements.push({ type: "store-search", key: "showSearch", label: "Barra de Pesquisa" });
-                          treeElements.push({ type: "store-categories", key: "showCategories", label: "Categorias" });
-                          treeElements.push({ type: "store-auth", key: "showAuth", label: "Cadastrar / Entrar" });
-                          treeElements.push({ type: "store-cart", key: "showCart", label: "Cesta" });
-                          treeElements.push({ type: "store-cep-check", key: "showCepCheck", label: "Verificar CEP" });
-                        }
                         if (s.data.testimonials && s.type !== "gallery" && s.type !== "bancos" && s.type !== "carrocel_imagens")
                           treeElements.push({
                             type: "list",
@@ -12899,17 +12333,6 @@ const SectionBuilder = () => {
                           treeElements.push({ type: "media", key: "imageUrl", label: "Imagem" });
                           treeElements.push({ type: "text", key: "title", label: "Título" });
                           treeElements.push({ type: "richtext", key: "content", label: "Texto" });
-                          treeElements.push({ type: "info", key: "info", label: "Informações" });
-                        }
-                        if (s.type === "store_virtual") {
-                          treeElements.length = 0;
-                          treeElements.push({ type: "store-product-card", key: "productCard", label: "Card do Produto" });
-                        }
-                        if (s.type === "product_detail") {
-                          treeElements.length = 0;
-                          treeElements.push({ type: "media", key: "imageUrl", label: "Imagem (exemplo)" });
-                          treeElements.push({ type: "text", key: "title", label: "Título (exemplo)" });
-                          treeElements.push({ type: "richtext", key: "content", label: "Descrição (exemplo)" });
                           treeElements.push({ type: "info", key: "info", label: "Informações" });
                         }
                         if (s.type === "custom_footer") {
@@ -13241,11 +12664,6 @@ const SectionBuilder = () => {
                                       <ImageIcon size={12} />
                                     )}
                                     {el.type === "list" && <List size={12} />}
-                                    {el.type === "store-search" && <Search size={12} />}
-                                    {el.type === "store-categories" && <Grid3X3 size={12} />}
-                                    {el.type === "store-auth" && <User size={12} />}
-                                    {el.type === "store-cart" && <ShoppingBag size={12} />}
-                                    {el.type === "store-cep-check" && <MapPin size={12} />}
                                     {el.type === "nav" && <Navigation size={12} />}
                                     {el.type === "form" && <FileText size={12} />}
                                     {el.type === "info" && <Info size={12} />}
@@ -13264,7 +12682,7 @@ const SectionBuilder = () => {
                                       el.key !== "posts" &&
                                       el.key !== "content" &&
                                       el.key !== "info" &&
-                                      !(s.type === "store_header" && el.key === "logoUrl") && (
+                                      (
                                       <div
                                         style={{
                                           display: "flex",
@@ -13276,18 +12694,11 @@ const SectionBuilder = () => {
                                         <button
                                           onClick={(e) => {
                                             e.stopPropagation();
-                                            const isStoreToggleEl = ["store-search", "store-categories", "store-auth", "store-cart", "store-cep-check"].includes(el.type);
-                                            if (isStoreToggleEl) {
-                                              updateSectionData(s.id, el.key, s.data[el.key] === false);
-                                            } else {
-                                              updateSectionData(
-                                                s.id,
-                                                `hide${el.key.charAt(0).toUpperCase() + el.key.slice(1)}`,
-                                                !s.data[
-                                                  `hide${el.key.charAt(0).toUpperCase() + el.key.slice(1)}`
-                                                ],
-                                              );
-                                            }
+                                            updateSectionData(
+                                              s.id,
+                                              `hide${el.key.charAt(0).toUpperCase() + el.key.slice(1)}`,
+                                              !s.data[`hide${el.key.charAt(0).toUpperCase() + el.key.slice(1)}`],
+                                            );
                                           }}
                                           title="Visibilidade Geral"
                                           style={{
@@ -13299,10 +12710,7 @@ const SectionBuilder = () => {
                                             alignItems: "center",
                                           }}
                                         >
-                                          {(["store-search", "store-categories", "store-auth", "store-cart", "store-cep-check"].includes(el.type)
-                                            ? s.data[el.key] === false
-                                            : s.data[`hide${el.key.charAt(0).toUpperCase() + el.key.slice(1)}`]
-                                          ) ? (
+                                          {s.data[`hide${el.key.charAt(0).toUpperCase() + el.key.slice(1)}`] ? (
                                             <EyeOff size={14} color="#ef4444" />
                                           ) : (
                                             <Eye size={14} color="#64748b" />
@@ -13433,28 +12841,20 @@ const SectionBuilder = () => {
                         templateType === "single_post" || page?.type === "single_post";
                       const isPopupTemplate =
                         templateType === "popup" || page?.type === "popup";
-                      const isSingleProduct =
-                        templateType === "single_product" || page?.type === "single_product";
-
                       if (type === "bancos") return false;
 
-                      if (isHeaderTemplate)
-                        return type === "top_bar" || type === "navbar" || type === "store_header";
+                      if (isHeaderTemplate) return type === "top_bar" || type === "navbar";
                       if (isFooterTemplate) return type === "custom_footer" || type === "rich_text";
-                      if (isSingleProduct)
-                        return type !== "top_bar" && type !== "navbar" && type !== "store_header" && type !== "custom_footer" && type !== "article";
                       if (isSinglePost)
-                        return type !== "top_bar" && type !== "navbar" && type !== "store_header" && type !== "custom_footer" && type !== "product_detail";
+                        return type !== "top_bar" && type !== "navbar" && type !== "custom_footer";
                       if (isPopupTemplate)
                         return type === "rich_text";
 
                       return (
                         type !== "top_bar" &&
                         type !== "navbar" &&
-                        type !== "store_header" &&
                         type !== "custom_footer" &&
-                        type !== "article" &&
-                        type !== "product_detail"
+                        type !== "article"
                       );
                     })
                     .map(([type, tmpl]) => {
@@ -15193,86 +14593,6 @@ const SectionBuilder = () => {
         </div>
       )}
 
-      {showNoProductsWarning && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1100,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "rgba(15, 23, 42, 0.8)",
-            backdropFilter: "blur(4px)",
-          }}
-        >
-          <div
-            style={{
-              background: "var(--editor-bg-primary)",
-              borderRadius: "5px",
-              padding: "32px",
-              maxWidth: "420px",
-              width: "100%",
-              textAlign: "center",
-              boxShadow: "0 25px 50px rgba(0,0,0,0.5)",
-              border: "1px solid var(--editor-border)",
-            }}
-          >
-            <div
-              style={{
-                width: "56px",
-                height: "56px",
-                borderRadius: "50%",
-                background: "rgba(37, 99, 235, 0.1)",
-                margin: "0 auto 16px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                border: "1px solid rgba(37, 99, 235, 0.2)",
-              }}
-            >
-              <AlertCircle style={{ width: 24, height: 24, color: "#2563eb" }} />
-            </div>
-            <h3
-              style={{
-                fontSize: "18px",
-                fontWeight: "700",
-                color: "var(--editor-text-main)",
-                marginBottom: "8px",
-              }}
-            >
-              Cadastre um produto antes
-            </h3>
-            <p
-              style={{
-                fontSize: "14px",
-                color: "var(--editor-text-secondary)",
-                marginBottom: "24px",
-                lineHeight: "1.5",
-              }}
-            >
-              A seção "Listar Produtos" precisa de pelo menos um produto cadastrado na loja para ser adicionada. Cadastre um produto no painel da loja e tente novamente.
-            </p>
-            <button
-              onClick={() => setShowNoProductsWarning(false)}
-              style={{
-                padding: "10px 24px",
-                fontSize: "14px",
-                fontWeight: "600",
-                background: "var(--primary-color)",
-                color: "white",
-                border: "none",
-                borderRadius: "5px",
-                cursor: "pointer",
-                width: "100%",
-              }}
-            >
-              Entendi
-            </button>
-          </div>
-        </div>
-      )}
-
       {itemToDelete && (
         <div
           style={{
@@ -15407,7 +14727,7 @@ const SectionBuilder = () => {
               iconPickingTarget.cardIndex === -1 &&
               iconPickingTarget.dataKey
             ) {
-              // Global style icon (e.g. FAQ arrow, Cesta da loja)
+              // Global style icon (e.g. FAQ arrow)
               updateSectionStyle(
                 iconPickingTarget.sectionId,
                 iconPickingTarget.dataKey,

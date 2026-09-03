@@ -1,25 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../lib/api';
-import { Link as RouterLink } from 'react-router-dom';
+import { normalizePanelLinkUrl } from '../utils/urlUtils';
 
-const MenuWidget = ({ block, projectId, styles }) => {
+const MenuWidget = ({ block, styles }) => {
     const { menuId } = block.content || {};
     const [menuData, setMenuData] = useState(null);
 
     useEffect(() => {
+        const fetchMenu = async () => {
+            const { data } = await api
+                .from('menus')
+                .select('structure')
+                .eq('id', menuId)
+                .single();
+            if (data) setMenuData(data.structure);
+        };
+
         if (menuId) {
             fetchMenu();
         }
     }, [menuId]);
-
-    const fetchMenu = async () => {
-        const { data } = await api
-            .from('menus')
-            .select('structure')
-            .eq('id', menuId)
-            .single();
-        if (data) setMenuData(data.structure);
-    };
 
     if (!menuId || !menuData) {
         return (
@@ -46,9 +46,6 @@ const MenuWidget = ({ block, projectId, styles }) => {
         letterSpacing
     } = styles || block.styles || {};
 
-    // Use block.styles.flexDirection if available, else default to row
-    const finalFlexDirection = block.styles?.flexDirection || 'row';
-
     // Helper to check active state (simple URL match)
     const isActive = (url) => {
         if (!url) return false;
@@ -73,7 +70,7 @@ const MenuWidget = ({ block, projectId, styles }) => {
                 return (
                     <a
                         key={link.id}
-                        href={link.url}
+                        href={normalizePanelLinkUrl(link.url)}
                         target={link.target || '_self'}
                         className="transition-colors"
                         style={{

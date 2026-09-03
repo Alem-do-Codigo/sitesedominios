@@ -5,7 +5,6 @@ import {
     CheckSquare,
     List,
     Calendar,
-    UploadCloud,
     Circle,
     Hash,
     Phone
@@ -110,17 +109,6 @@ export const FIELD_TYPES = [
         defaultProps: {
             label: 'Selecione uma data',
             required: false,
-        }
-    },
-    {
-        type: 'file',
-        label: 'Upload de Arquivo',
-        icon: UploadCloud,
-        defaultProps: {
-            label: 'Anexar arquivo',
-            required: false,
-            accept: 'image/*,.pdf', // simple string for accept attribute
-            maxSize: 5 // MB
         }
     }
 ];
