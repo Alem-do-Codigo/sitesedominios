@@ -4,14 +4,15 @@
 
 1. Rever `supabase/schemas/*.sql` e as migrations versionadas.
 2. Localmente, executar `supabase start`, `supabase migration up --local`, `supabase db lint --local` e `supabase test db`. Nunca usar `supabase db reset --local` neste fluxo.
-3. Associar a CLI ao projecto certo e executar `supabase db push` apenas após confirmação explícita para alterar o ambiente remoto.
-4. Em Auth, manter o registo público desactivado e configurar o Site URL/redirect de recuperação para o domínio de produção do painel.
-5. Criar a conta interna inicial e definir `app_metadata.role=admin` através das ferramentas administrativas do Supabase. Nunca guardar o papel em `user_metadata`.
-6. Em hosted, `@supabase/server@1.4.1` recebe automaticamente `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` e `SUPABASE_SECRET_KEYS`.
-7. Para execução local, definir `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`. Como `publish-scheduled` usa `auth: 'secret:cron'`, definir também `SUPABASE_SECRET_KEYS={"cron":"sb_secret_..."}`.
-8. Criar um token Cloudflare restrito à conta usada pelo Blokix, com apenas `Cloudflare Pages: Edit`, `Zone: Edit` e `DNS: Edit`. Adicionar `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` e `FORM_RATE_LIMIT_SALT` aos secrets das Edge Functions, por exemplo com `supabase secrets set --env-file D:\segredos\blokix-functions.env`.
-9. No Vault, criar `project_url` com o URL do projecto Supabase e `edge_cron_key` com o valor da secret key Supabase nomeada `cron`.
-10. Publicar as seis funções com `supabase functions deploy <nome-da-funcao>`: `admin-invite`, `configure-domain`, `publish-site`, `rollback-site`, `submit-form` e `publish-scheduled`.
+3. No GitHub, criar o Environment `production`, restringi-lo à branch `main`, exigir aprovação de um reviewer e adicionar os secrets `SUPABASE_ACCESS_TOKEN` e `SUPABASE_DB_PASSWORD`.
+4. Aplicar migrations remotas apenas pelo workflow **Deploy Supabase migrations**. O workflow valida primeiro as migrations numa base local. Um push para `main` que altere `supabase/migrations/**` aplica as pendentes; a execução manual começa com `dry_run=true` e só aplica quando essa opção for explicitamente desactivada.
+5. Em Auth, manter o registo público desactivado e configurar o Site URL/redirect de recuperação para o domínio de produção do painel.
+6. Criar a conta interna inicial e definir `app_metadata.role=admin` através das ferramentas administrativas do Supabase. Nunca guardar o papel em `user_metadata`.
+7. Em hosted, `@supabase/server@1.4.1` recebe automaticamente `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` e `SUPABASE_SECRET_KEYS`.
+8. Para execução local, definir `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`. Como `publish-scheduled` usa `auth: 'secret:cron'`, definir também `SUPABASE_SECRET_KEYS={"cron":"sb_secret_..."}`.
+9. Criar um token Cloudflare restrito à conta usada pelo Blokix, com apenas `Cloudflare Pages: Edit`, `Zone: Edit` e `DNS: Edit`. Adicionar `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` e `FORM_RATE_LIMIT_SALT` aos secrets das Edge Functions, por exemplo com `supabase secrets set --env-file D:\segredos\blokix-functions.env`.
+10. No Vault, criar `project_url` com o URL do projecto Supabase e `edge_cron_key` com o valor da secret key Supabase nomeada `cron`.
+11. Publicar as seis funções com `supabase functions deploy <nome-da-funcao>`: `admin-invite`, `configure-domain`, `publish-site`, `rollback-site`, `submit-form` e `publish-scheduled`.
 
 Não guardar valores reais no repositório nem usar chaves `anon`/`service_role` como configuração v1.
 

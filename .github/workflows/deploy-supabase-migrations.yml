@@ -1,0 +1,63 @@
+name: Deploy Supabase migrations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List pending migrations without applying them
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-production-migrations
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        with:
+          version: 2.116.0
+      - run: supabase start
+      - run: supabase migration up --local
+      - run: supabase db lint --local
+      - run: supabase test db
+      - name: Declarative schema parity
+        shell: pwsh
+        run: |
+          $schemas = ((Get-ChildItem supabase/schemas/*.sql | Sort-Object Name | ForEach-Object { Get-Content -Raw $_.FullName }) -join "`n").Replace("`r`n", "`n").TrimEnd()
+          $baseline = (Get-Content -Raw supabase/migrations/20260902224928_baseline_cloudflare_supabase.sql).Replace("`r`n", "`n")
+          $baselineWithoutComment = ($baseline -split "`n", 2)[1].TrimEnd()
+          if ($schemas -cne $baselineWithoutComment) { throw 'supabase/schemas/*.sql divergiu da migration baseline' }
+
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      SUPABASE_PROJECT_ID: yeoryesiojmrehakmsnz
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        with:
+          version: 2.116.0
+      - name: Apply pending migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_ID"
+          supabase db push --linked ${{ inputs.dry_run && '--dry-run' || '' }}
