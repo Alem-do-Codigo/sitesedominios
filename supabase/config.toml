@@ -48,6 +48,9 @@ deno_version = 2
 [functions.admin-invite]
 verify_jwt = false
 
+[functions.admin-users]
+verify_jwt = false
+
 [functions.configure-domain]
 verify_jwt = false
 
