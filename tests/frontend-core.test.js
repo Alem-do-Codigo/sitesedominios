@@ -8,6 +8,7 @@ import {
 import { publishPayload, rollbackPayload, domainPayload, invitePayload } from '../src/utils/publishPayloads.js';
 import { publishSite } from '../src/utils/publishService.js';
 import { normalizeUser } from '../src/utils/authUser.js';
+import { adminProjectRows } from '../src/utils/adminProjectRows.js';
 import { createPanelHtmlSanitizer } from '../src/utils/sanitizePanelHtml.js';
 import * as urlUtils from '../src/utils/urlUtils.js';
 
@@ -21,6 +22,33 @@ assert.deepEqual(domainPayload('p1', ' example.pt '), { projectId: 'p1', domain:
 assert.deepEqual(invitePayload(' a@b.pt ', ' Ana ', ' Site '), { email: 'a@b.pt', fullName: 'Ana', siteTitle: 'Site' });
 assert.equal(normalizeUser({ app_metadata: { role: 'admin' } }, { role: 'client' }).role, 'admin');
 assert.equal(normalizeUser({ app_metadata: {}, user_metadata: { role: 'admin' } }, { role: 'admin' }).role, 'client');
+
+const adminRows = adminProjectRows({
+    profiles: [
+        { id: 'u1', full_name: 'Ana Silva', email: 'ana@exemplo.pt' },
+        { id: 'u2', full_name: 'Bruno Lima', email: 'bruno@exemplo.pt' },
+    ],
+    projects: [
+        { id: 'p1', title: 'Atelier Ana', user_id: 'u1' },
+        { id: 'p2', title: 'Loja Bruno', user_id: 'u2' },
+    ],
+    hosting: [
+        { project_id: 'p1', status: 'active', domain: 'ana.pt', pages_url: 'https://ana.pages.dev' },
+        { project_id: 'p2', status: 'pending_dns', domain: 'bruno.pt', pages_url: null },
+    ],
+    query: ' ANA@EXEMPLO.PT ',
+    hostingStatus: 'active',
+});
+assert.deepEqual(
+    adminRows.map(({ project, client, host }) => [project.id, client?.email, host?.status]),
+    [['p1', 'ana@exemplo.pt', 'active']],
+);
+assert.equal(adminProjectRows({
+    profiles: [],
+    projects: [{ id: 'p3', title: 'Sem domínio', user_id: 'u3' }],
+    hosting: [],
+    hostingStatus: 'not_configured',
+}).length, 1);
 
 let sanitizerCall;
 const sanitizePanelHtml = createPanelHtmlSanitizer({
