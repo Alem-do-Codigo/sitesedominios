@@ -37,6 +37,10 @@ test('lists only allowlisted admin user fields with bounded pagination', async (
     actorId: USER_ID,
     input: { action: 'list', page: 2, perPage: 25 },
     authAdmin: {
+      getUserById: async (id) => {
+        assert.equal(id, USER_ID);
+        return { data: { user: { id, app_metadata: { role: 'admin' } } }, error: null };
+      },
       listUsers: async (params) => {
         received = params;
         return {
@@ -88,14 +92,38 @@ test('lists only allowlisted admin user fields with bounded pagination', async (
   );
 });
 
+test('rejects admin user operations when the current Auth role was revoked', async () => {
+  let listed = 0;
+  await assert.rejects(
+    () => executeAdminUserAction({
+      actorId: USER_ID,
+      input: { action: 'list' },
+      authAdmin: {
+        getUserById: async () => ({
+          data: { user: { id: USER_ID, app_metadata: { role: 'client' } } },
+          error: null,
+        }),
+        listUsers: async () => {
+          listed += 1;
+          return { data: { users: [] }, error: null };
+        },
+      },
+    }),
+    (error) => error.code === 'forbidden',
+  );
+  assert.equal(listed, 0);
+});
+
 test('promotes only another client and preserves existing app metadata', async () => {
   let targetRole = 'client';
   let updated = 0;
   const authAdmin = {
-    getUserById: async () => ({
-      data: { user: targetRole ? { id: OTHER_USER_ID, email: 'client@example.pt', app_metadata: { role: targetRole, tenant: 'kept' } } : null },
-      error: null,
-    }),
+    getUserById: async (id) => id === USER_ID
+      ? { data: { user: { id, app_metadata: { role: 'admin' } } }, error: null }
+      : {
+        data: { user: targetRole ? { id, email: 'client@example.pt', app_metadata: { role: targetRole, tenant: 'kept' } } : null },
+        error: null,
+      },
     updateUserById: async (id, attributes) => {
       updated += 1;
       assert.equal(id, OTHER_USER_ID);
@@ -142,10 +170,9 @@ test('deletes only another client after re-reading the Auth user', async () => {
   let targetRole = 'admin';
   let deleted = 0;
   const authAdmin = {
-    getUserById: async () => ({
-      data: { user: { id: OTHER_USER_ID, email: 'client@example.pt', app_metadata: { role: targetRole } } },
-      error: null,
-    }),
+    getUserById: async (id) => id === USER_ID
+      ? { data: { user: { id, app_metadata: { role: 'admin' } } }, error: null }
+      : { data: { user: { id, email: 'client@example.pt', app_metadata: { role: targetRole } } }, error: null },
     deleteUser: async (id) => {
       deleted += 1;
       assert.equal(id, OTHER_USER_ID);

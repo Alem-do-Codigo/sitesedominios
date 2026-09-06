@@ -31,6 +31,16 @@ const targetUser = async (authAdmin, userId) => {
   return data.user;
 };
 
+const assertCurrentAdmin = async (authAdmin, actorId) => {
+  const { data, error } = await authAdmin.getUserById(actorId);
+  if (error && error.status !== 404) {
+    throw new EdgeError('actor_lookup_failed', 'Não foi possível confirmar o acesso administrativo.', 502);
+  }
+  if (!data?.user || data.user.app_metadata?.role !== 'admin') {
+    throw new EdgeError('forbidden', 'Acesso administrativo necessário.', 403);
+  }
+};
+
 export async function executeAdminUserAction({ authAdmin, actorId, input }) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new EdgeError('invalid_request', 'O pedido é inválido.');
@@ -39,6 +49,8 @@ export async function executeAdminUserAction({ authAdmin, actorId, input }) {
   if (input.action === 'list') {
     const page = pageValue(input.page, 1, Number.MAX_SAFE_INTEGER);
     const perPage = pageValue(input.perPage, 50, 100);
+    const currentUserId = assertUuid(actorId, 'actorId');
+    await assertCurrentAdmin(authAdmin, currentUserId);
     const { data, error } = await authAdmin.listUsers({ page, perPage });
     if (error) throw new EdgeError('users_list_failed', 'Não foi possível listar os utilizadores.', 502);
     const users = data?.users || [];
@@ -62,6 +74,7 @@ export async function executeAdminUserAction({ authAdmin, actorId, input }) {
   if (currentUserId === userId) {
     throw new EdgeError('self_operation', 'Não pode alterar o próprio acesso neste painel.', 409);
   }
+  await assertCurrentAdmin(authAdmin, currentUserId);
 
   const user = await targetUser(authAdmin, userId);
   const role = user.app_metadata?.role;
