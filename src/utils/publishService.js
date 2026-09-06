@@ -1,5 +1,13 @@
 import { api } from '../lib/api.js';
-import { publishPayload, rollbackPayload, domainPayload, invitePayload } from './publishPayloads.js';
+import {
+    adminClientDeletePayload,
+    adminUserPromotePayload,
+    adminUsersListPayload,
+    domainPayload,
+    invitePayload,
+    publishPayload,
+    rollbackPayload,
+} from './publishPayloads.js';
 
 const invoke = async (name, body) => {
     const { data, error } = await api.functions.invoke(name, { body });
@@ -20,3 +28,6 @@ export const publishSite = async (project, { invoke: invokeOverride = invoke } =
 export const rollbackSite = (projectId, deploymentId) => invoke('rollback-site', rollbackPayload(projectId, deploymentId));
 export const configureDomain = (projectId, domain) => invoke('configure-domain', domainPayload(projectId, domain));
 export const inviteAdminUser = (email, fullName, siteTitle) => invoke('admin-invite', invitePayload(email, fullName, siteTitle));
+export const listAdminUsers = ({ page = 1, perPage = 50 } = {}, { invoke: invokeOverride = invoke } = {}) => invokeOverride('admin-users', adminUsersListPayload(page, perPage));
+export const promoteAdminUser = (userId, { invoke: invokeOverride = invoke } = {}) => invokeOverride('admin-users', adminUserPromotePayload(userId));
+export const deleteAdminClient = (userId, confirmEmail, { invoke: invokeOverride = invoke } = {}) => invokeOverride('admin-users', adminClientDeletePayload(userId, confirmEmail));
