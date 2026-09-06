@@ -17,6 +17,7 @@ import {
 import { deleteAdminClient, listAdminUsers, promoteAdminUser, publishSite } from '../src/utils/publishService.js';
 import { normalizeUser } from '../src/utils/authUser.js';
 import { adminProjectRows } from '../src/utils/adminProjectRows.js';
+import { adminProfileRows, profileUpdatePayload } from '../src/utils/adminUsers.js';
 import { createPanelHtmlSanitizer } from '../src/utils/sanitizePanelHtml.js';
 import * as urlUtils from '../src/utils/urlUtils.js';
 
@@ -64,6 +65,25 @@ assert.equal(adminProjectRows({
     hosting: [],
     hostingStatus: 'not_configured',
 }).length, 1);
+
+assert.deepEqual(profileUpdatePayload({
+    full_name: ' Ana Silva ',
+    company_name: ' Exemplo, Lda. ',
+    phone: ' 912 345 678 ',
+    active_modules: ['ignored'],
+}), {
+    full_name: 'Ana Silva',
+    company_name: 'Exemplo, Lda.',
+    phone: '912 345 678',
+});
+assert.throws(() => profileUpdatePayload({ full_name: ' ' }), /nome completo/i);
+assert.deepEqual(
+    adminProfileRows([
+        { id: 'u1', full_name: 'Ana Silva', email: 'ana@example.pt', company_name: 'Exemplo' },
+        { id: 'u2', full_name: 'Bruno Lima', email: 'bruno@example.pt', company_name: 'Outra' },
+    ], ' EXEMPLO ').map(profile => profile.id),
+    ['u1'],
+);
 
 let sanitizerCall;
 const sanitizePanelHtml = createPanelHtmlSanitizer({

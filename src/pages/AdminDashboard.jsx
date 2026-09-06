@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, FolderOpen, RefreshCw, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import AdminUsersPanel from '../components/AdminUsersPanel';
 import UserMenu from '../components/UserMenu';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -35,7 +36,7 @@ export default function AdminDashboard() {
         setError('');
         try {
             const results = await Promise.all([
-                api.from('profiles').select('id,email,full_name').order('created_at', { ascending: false }),
+                api.from('profiles').select('id,email,full_name,company_name,phone,created_at').order('created_at', { ascending: false }),
                 api.from('projects').select('id,title,user_id,description,created_at').order('created_at', { ascending: false }),
                 api.from('project_hosting').select('*'),
             ]);
@@ -118,6 +119,9 @@ export default function AdminDashboard() {
                         </div>
                     </div>
                     <div className="flex items-center justify-between gap-3 sm:justify-end">
+                        <a href="#utilizadores" className="rounded-[5px] border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
+                            Utilizadores
+                        </a>
                         <a href="#novo-cliente" className="rounded-[5px] bg-[#1b98e0] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#1683c2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
                             Novo cliente
                         </a>
@@ -151,6 +155,12 @@ export default function AdminDashboard() {
                         </button>
                     </form>
                 </section>
+
+                <AdminUsersPanel
+                    profiles={profiles}
+                    loading={loading}
+                    onProfileUpdated={updated => setProfiles(current => current.map(profile => profile.id === updated.id ? updated : profile))}
+                />
 
                 <section className="overflow-hidden rounded-[5px] border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                     <div className="flex flex-col gap-4 border-b border-slate-200 p-5 dark:border-slate-700 lg:flex-row lg:items-end lg:justify-between">
