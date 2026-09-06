@@ -6,6 +6,7 @@ import * as publishCore from '../_shared/publish-core.js';
 import { validateSubmission, submitForm } from '../_shared/form-core.js';
 import { CloudflareClient } from '../_shared/cloudflare.js';
 import { assertAdmin, assertProjectAccess, validateInvite } from '../_shared/auth.js';
+import { executeAdminUserAction } from '../_shared/admin-users.js';
 
 const { enforceFileLimits, publishProject, rollbackProject } = publishCore;
 
@@ -28,6 +29,244 @@ test('validates invitation fields without accepting a password', () => {
   assert.throws(() => validateInvite({ email: 'bad', fullName: 'Name', siteTitle: 'Site' }), (error) => error.code === 'invalid_email');
   assert.throws(() => validateInvite({ email: 'a@example.pt', fullName: '', siteTitle: 'Site' }), (error) => error.code === 'invalid_request');
   assert.throws(() => validateInvite({ email: 'a@example.pt', fullName: 'Name', siteTitle: 'Site', password: 'secret' }), (error) => error.code === 'invalid_request');
+});
+
+test('lists only allowlisted admin user fields with bounded pagination', async () => {
+  let received;
+  const result = await executeAdminUserAction({
+    actorId: USER_ID,
+    input: { action: 'list', page: 2, perPage: 25 },
+    authAdmin: {
+      getUserById: async (id) => {
+        assert.equal(id, USER_ID);
+        return { data: { user: { id, app_metadata: { role: 'admin' } } }, error: null };
+      },
+      listUsers: async (params) => {
+        received = params;
+        return {
+          data: {
+            users: [{
+              id: OTHER_USER_ID,
+              email: 'client@example.pt',
+              app_metadata: { role: 'client', internal: 'secret' },
+              user_metadata: { full_name: 'Private metadata' },
+              email_confirmed_at: '2026-09-01T10:00:00Z',
+              last_sign_in_at: null,
+              created_at: '2026-08-01T10:00:00Z',
+            }, {
+              id: '550e8400-e29b-41d4-a716-446655440003',
+              email: 'owner@example.pt',
+              app_metadata: { role: 'owner' },
+            }],
+            total: 51,
+            nextPage: 3,
+          },
+          error: null,
+        };
+      },
+    },
+  });
+
+  assert.deepEqual(received, { page: 2, perPage: 25 });
+  assert.deepEqual(result, {
+    users: [{
+      id: OTHER_USER_ID,
+      email: 'client@example.pt',
+      role: 'client',
+      emailConfirmedAt: '2026-09-01T10:00:00Z',
+      lastSignInAt: null,
+      createdAt: '2026-08-01T10:00:00Z',
+    }, {
+      id: '550e8400-e29b-41d4-a716-446655440003',
+      email: 'owner@example.pt',
+      role: 'protected',
+      emailConfirmedAt: null,
+      lastSignInAt: null,
+      createdAt: null,
+    }],
+    pagination: { page: 2, perPage: 25, total: 51, nextPage: 3 },
+  });
+  await assert.rejects(
+    () => executeAdminUserAction({ actorId: USER_ID, input: { action: 'list', perPage: 101 }, authAdmin: {} }),
+    (error) => error.code === 'invalid_request',
+  );
+});
+
+test('rejects admin user operations when the current Auth role was revoked', async () => {
+  let listed = 0;
+  await assert.rejects(
+    () => executeAdminUserAction({
+      actorId: USER_ID,
+      input: { action: 'list' },
+      authAdmin: {
+        getUserById: async () => ({
+          data: { user: { id: USER_ID, app_metadata: { role: 'client' } } },
+          error: null,
+        }),
+        listUsers: async () => {
+          listed += 1;
+          return { data: { users: [] }, error: null };
+        },
+      },
+    }),
+    (error) => error.code === 'forbidden',
+  );
+  assert.equal(listed, 0);
+});
+
+test('rejects profile updates when the current Auth role was revoked', async () => {
+  let writes = 0;
+  await assert.rejects(
+    () => executeAdminUserAction({
+      actorId: USER_ID,
+      input: {
+        action: 'update_profile',
+        userId: OTHER_USER_ID,
+        profile: { full_name: 'Client Name', company_name: 'Company', phone: '910000000' },
+      },
+      authAdmin: {
+        getUserById: async () => ({
+          data: { user: { id: USER_ID, app_metadata: { role: 'client' } } },
+          error: null,
+        }),
+      },
+      database: {
+        from: () => {
+          writes += 1;
+          throw new Error('profile write must not run');
+        },
+      },
+    }),
+    (error) => error.code === 'forbidden',
+  );
+  assert.equal(writes, 0);
+});
+
+test('updates only allowlisted profile fields after revalidating the current admin', async () => {
+  let received;
+  const result = await executeAdminUserAction({
+    actorId: USER_ID,
+    input: {
+      action: 'update_profile',
+      userId: OTHER_USER_ID,
+      profile: {
+        full_name: ' Client Name ',
+        company_name: ' ',
+        phone: ' 910 000 000 ',
+        email: 'changed@example.pt',
+        role: 'admin',
+      },
+    },
+    authAdmin: {
+      getUserById: async (id) => ({
+        data: { user: { id, app_metadata: { role: 'admin' } } },
+        error: null,
+      }),
+    },
+    database: {
+      from: (table) => ({
+        update: (values) => ({
+          eq: (column, value) => ({
+            select: (columns) => ({
+              single: async () => {
+                received = { table, values, column, value, columns };
+                return {
+                  data: {
+                    id: OTHER_USER_ID,
+                    email: 'client@example.pt',
+                    ...values,
+                    created_at: '2026-09-01T10:00:00Z',
+                  },
+                  error: null,
+                };
+              },
+            }),
+          }),
+        }),
+      }),
+    },
+  });
+
+  assert.deepEqual(received, {
+    table: 'profiles',
+    values: { full_name: 'Client Name', company_name: null, phone: '910 000 000' },
+    column: 'id',
+    value: OTHER_USER_ID,
+    columns: 'id,email,full_name,company_name,phone,created_at',
+  });
+  assert.equal(result.profile.email, 'client@example.pt');
+});
+
+test('promotes only another client and preserves existing app metadata', async () => {
+  let targetRole = 'client';
+  let updated = 0;
+  const authAdmin = {
+    getUserById: async (id) => id === USER_ID
+      ? { data: { user: { id, app_metadata: { role: 'admin' } } }, error: null }
+      : {
+        data: { user: targetRole ? { id, email: 'client@example.pt', app_metadata: { role: targetRole, tenant: 'kept' } } : null },
+        error: null,
+      },
+    updateUserById: async (id, attributes) => {
+      updated += 1;
+      assert.equal(id, OTHER_USER_ID);
+      assert.deepEqual(attributes, { app_metadata: { role: 'admin', tenant: 'kept' } });
+      return { data: { user: { id, email: 'client@example.pt', app_metadata: attributes.app_metadata } }, error: null };
+    },
+  };
+
+  await assert.rejects(
+    () => executeAdminUserAction({ actorId: USER_ID, input: { action: 'promote', userId: USER_ID }, authAdmin }),
+    (error) => error.code === 'self_operation',
+  );
+  assert.equal(updated, 0);
+
+  const promoted = await executeAdminUserAction({
+    actorId: USER_ID,
+    input: { action: 'promote', userId: OTHER_USER_ID },
+    authAdmin,
+  });
+  assert.equal(promoted.user.role, 'admin');
+  assert.equal(updated, 1);
+
+  targetRole = 'admin';
+  await assert.rejects(
+    () => executeAdminUserAction({ actorId: USER_ID, input: { action: 'promote', userId: OTHER_USER_ID }, authAdmin }),
+    (error) => error.code === 'already_admin',
+  );
+  assert.equal(updated, 1);
+
+  targetRole = 'owner';
+  await assert.rejects(
+    () => executeAdminUserAction({ actorId: USER_ID, input: { action: 'promote', userId: OTHER_USER_ID }, authAdmin }),
+    (error) => error.code === 'protected_role',
+  );
+  targetRole = null;
+  await assert.rejects(
+    () => executeAdminUserAction({ actorId: USER_ID, input: { action: 'promote', userId: OTHER_USER_ID }, authAdmin }),
+    (error) => error.code === 'user_not_found',
+  );
+  assert.equal(updated, 1);
+});
+
+test('rejects destructive client deletion until external cleanup exists', async () => {
+  let deleted = 0;
+  const authAdmin = {
+    getUserById: async (id) => id === USER_ID
+      ? { data: { user: { id, app_metadata: { role: 'admin' } } }, error: null }
+      : { data: { user: { id, email: 'client@example.pt', app_metadata: { role: 'client' } } }, error: null },
+    deleteUser: async (id) => {
+      deleted += 1;
+      assert.equal(id, OTHER_USER_ID);
+      return { data: { user: null }, error: null };
+    },
+  };
+
+  await assert.rejects(
+    () => executeAdminUserAction({ actorId: USER_ID, input: { action: 'delete_client', userId: OTHER_USER_ID, confirmEmail: 'client@example.pt' }, authAdmin }),
+    (error) => error.code === 'invalid_action',
+  );
+  assert.equal(deleted, 0);
 });
 
 test('rejects publication limits before any Cloudflare request', () => {
@@ -224,6 +463,7 @@ test('Cloudflare treats a 2xx success false envelope as a safe provider failure'
 
 const PROJECT_ID = '550e8400-e29b-41d4-a716-446655440000';
 const USER_ID = '550e8400-e29b-41d4-a716-446655440001';
+const OTHER_USER_ID = '550e8400-e29b-41d4-a716-446655440002';
 
 function publicationDeps(overrides = {}) {
   const db = {
