@@ -6,7 +6,6 @@ import {
     previewMediaUrl,
 } from '../src/utils/mediaRefs.js';
 import {
-    adminClientDeletePayload,
     adminUserPromotePayload,
     adminUsersListPayload,
     domainPayload,
@@ -14,7 +13,7 @@ import {
     publishPayload,
     rollbackPayload,
 } from '../src/utils/publishPayloads.js';
-import { deleteAdminClient, listAdminUsers, promoteAdminUser, publishSite } from '../src/utils/publishService.js';
+import { listAdminUsers, promoteAdminUser, publishSite } from '../src/utils/publishService.js';
 import { normalizeUser } from '../src/utils/authUser.js';
 import { adminProjectRows } from '../src/utils/adminProjectRows.js';
 import { adminProfileRows, profileUpdatePayload } from '../src/utils/adminUsers.js';
@@ -31,11 +30,6 @@ assert.deepEqual(domainPayload('p1', ' example.pt '), { projectId: 'p1', domain:
 assert.deepEqual(invitePayload(' a@b.pt ', ' Ana ', ' Site '), { email: 'a@b.pt', fullName: 'Ana', siteTitle: 'Site' });
 assert.deepEqual(adminUsersListPayload(2, 25), { action: 'list', page: 2, perPage: 25 });
 assert.deepEqual(adminUserPromotePayload(' user-id '), { action: 'promote', userId: 'user-id' });
-assert.deepEqual(adminClientDeletePayload(' user-id ', ' CLIENT@EXAMPLE.PT '), {
-    action: 'delete_client',
-    userId: 'user-id',
-    confirmEmail: 'client@example.pt',
-});
 assert.equal(normalizeUser({ app_metadata: { role: 'admin' } }, { role: 'client' }).role, 'admin');
 assert.equal(normalizeUser({ app_metadata: {}, user_metadata: { role: 'admin' } }, { role: 'admin' }).role, 'client');
 
@@ -125,11 +119,9 @@ const invokeAdmin = async (name, body) => {
 };
 await listAdminUsers({ page: 3, perPage: 20 }, { invoke: invokeAdmin });
 await promoteAdminUser('user-id', { invoke: invokeAdmin });
-await deleteAdminClient('user-id', 'client@example.pt', { invoke: invokeAdmin });
 assert.deepEqual(adminInvocations, [
     { name: 'admin-users', body: { action: 'list', page: 3, perPage: 20 } },
     { name: 'admin-users', body: { action: 'promote', userId: 'user-id' } },
-    { name: 'admin-users', body: { action: 'delete_client', userId: 'user-id', confirmEmail: 'client@example.pt' } },
 ]);
 
 const calls = [];

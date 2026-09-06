@@ -65,7 +65,7 @@ export async function executeAdminUserAction({ authAdmin, actorId, input }) {
     };
   }
 
-  if (input.action !== 'promote' && input.action !== 'delete_client') {
+  if (input.action !== 'promote') {
     throw new EdgeError('invalid_action', 'A operação pedida não é suportada.');
   }
 
@@ -79,23 +79,11 @@ export async function executeAdminUserAction({ authAdmin, actorId, input }) {
   const user = await targetUser(authAdmin, userId);
   const role = user.app_metadata?.role;
 
-  if (input.action === 'promote') {
-    if (role === 'admin') throw new EdgeError('already_admin', 'O utilizador já é administrador.', 409);
-    if (role !== 'client') throw new EdgeError('protected_role', 'Este utilizador não pode ser promovido.', 409);
-    const { data, error } = await authAdmin.updateUserById(userId, {
-      app_metadata: { ...user.app_metadata, role: 'admin' },
-    });
-    if (error || !data?.user) throw new EdgeError('promotion_failed', 'Não foi possível promover o utilizador.', 502);
-    return { user: publicUser(data.user) };
-  }
-
-  if (role === 'admin') throw new EdgeError('protected_admin', 'Administradores não podem ser eliminados neste painel.', 409);
-  if (role !== 'client') throw new EdgeError('protected_role', 'Este utilizador não pode ser eliminado.', 409);
-  if (String(input.confirmEmail || '').trim().toLowerCase() !== String(user.email || '').trim().toLowerCase()) {
-    throw new EdgeError('confirmation_mismatch', 'Confirme o email atual do cliente antes de o eliminar.', 409);
-  }
-  // This hard delete intentionally cascades through the client's projects after matching the current email.
-  const { error } = await authAdmin.deleteUser(userId);
-  if (error) throw new EdgeError('delete_failed', 'Não foi possível eliminar o utilizador.', 502);
-  return { userId };
+  if (role === 'admin') throw new EdgeError('already_admin', 'O utilizador já é administrador.', 409);
+  if (role !== 'client') throw new EdgeError('protected_role', 'Este utilizador não pode ser promovido.', 409);
+  const { data, error } = await authAdmin.updateUserById(userId, {
+    app_metadata: { ...user.app_metadata, role: 'admin' },
+  });
+  if (error || !data?.user) throw new EdgeError('promotion_failed', 'Não foi possível promover o utilizador.', 502);
+  return { user: publicUser(data.user) };
 }

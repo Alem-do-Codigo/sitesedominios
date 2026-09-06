@@ -166,13 +166,12 @@ test('promotes only another client and preserves existing app metadata', async (
   assert.equal(updated, 1);
 });
 
-test('deletes only another client after re-reading the Auth user', async () => {
-  let targetRole = 'admin';
+test('rejects destructive client deletion until external cleanup exists', async () => {
   let deleted = 0;
   const authAdmin = {
     getUserById: async (id) => id === USER_ID
       ? { data: { user: { id, app_metadata: { role: 'admin' } } }, error: null }
-      : { data: { user: { id, email: 'client@example.pt', app_metadata: { role: targetRole } } }, error: null },
+      : { data: { user: { id, email: 'client@example.pt', app_metadata: { role: 'client' } } }, error: null },
     deleteUser: async (id) => {
       deleted += 1;
       assert.equal(id, OTHER_USER_ID);
@@ -181,26 +180,10 @@ test('deletes only another client after re-reading the Auth user', async () => {
   };
 
   await assert.rejects(
-    () => executeAdminUserAction({ actorId: USER_ID, input: { action: 'delete_client', userId: USER_ID, confirmEmail: 'client@example.pt' }, authAdmin }),
-    (error) => error.code === 'self_operation',
-  );
-  await assert.rejects(
     () => executeAdminUserAction({ actorId: USER_ID, input: { action: 'delete_client', userId: OTHER_USER_ID, confirmEmail: 'client@example.pt' }, authAdmin }),
-    (error) => error.code === 'protected_admin',
+    (error) => error.code === 'invalid_action',
   );
   assert.equal(deleted, 0);
-
-  targetRole = 'client';
-  await assert.rejects(
-    () => executeAdminUserAction({ actorId: USER_ID, input: { action: 'delete_client', userId: OTHER_USER_ID, confirmEmail: 'wrong@example.pt' }, authAdmin }),
-    (error) => error.code === 'confirmation_mismatch',
-  );
-  assert.equal(deleted, 0);
-  assert.deepEqual(
-    await executeAdminUserAction({ actorId: USER_ID, input: { action: 'delete_client', userId: OTHER_USER_ID, confirmEmail: ' CLIENT@example.pt ' }, authAdmin }),
-    { userId: OTHER_USER_ID },
-  );
-  assert.equal(deleted, 1);
 });
 
 test('rejects publication limits before any Cloudflare request', () => {
