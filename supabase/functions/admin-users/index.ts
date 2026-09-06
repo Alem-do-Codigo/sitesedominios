@@ -12,6 +12,7 @@ export default {
       if (body.invalid || body.tooLarge) throw new EdgeError('invalid_request', 'O pedido é inválido.')
       return Response.json(await executeAdminUserAction({
         authAdmin: ctx.supabaseAdmin.auth.admin,
+        database: ctx.supabaseAdmin,
         actorId: ctx.userClaims!.id,
         input: body.value,
       }))

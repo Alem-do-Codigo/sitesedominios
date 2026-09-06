@@ -479,8 +479,8 @@ alter table public.form_rate_limits enable row level security;
 create policy profiles_select on public.profiles for select to authenticated
   using (id = (select auth.uid()) or public.is_admin());
 create policy profiles_update on public.profiles for update to authenticated
-  using (id = (select auth.uid()) or public.is_admin())
-  with check (id = (select auth.uid()) or public.is_admin());
+  using (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
 
 create policy projects_select on public.projects for select to authenticated
   using (user_id = (select auth.uid()) or public.is_admin());

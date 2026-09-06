@@ -21,6 +21,24 @@ const pageValue = (value, fallback, max) => {
   return value;
 };
 
+const profileValues = (profile) => {
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) {
+    throw new EdgeError('invalid_request', 'Os dados do perfil são inválidos.');
+  }
+  for (const field of ['full_name', 'company_name', 'phone']) {
+    if (profile[field] != null && typeof profile[field] !== 'string') {
+      throw new EdgeError('invalid_request', 'Os dados do perfil são inválidos.');
+    }
+  }
+  const fullName = (profile.full_name || '').trim();
+  const companyName = (profile.company_name || '').trim();
+  const phone = (profile.phone || '').trim();
+  if (!fullName || fullName.length > 200 || companyName.length > 200 || phone.length > 50) {
+    throw new EdgeError('invalid_request', 'Os dados do perfil são inválidos.');
+  }
+  return { full_name: fullName, company_name: companyName || null, phone: phone || null };
+};
+
 const targetUser = async (authAdmin, userId) => {
   const { data, error } = await authAdmin.getUserById(userId);
   if (error?.status === 404) {
@@ -41,7 +59,7 @@ const assertCurrentAdmin = async (authAdmin, actorId) => {
   }
 };
 
-export async function executeAdminUserAction({ authAdmin, actorId, input }) {
+export async function executeAdminUserAction({ authAdmin, database, actorId, input }) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new EdgeError('invalid_request', 'O pedido é inválido.');
   }
@@ -63,6 +81,20 @@ export async function executeAdminUserAction({ authAdmin, actorId, input }) {
         nextPage: Number.isSafeInteger(data?.nextPage) ? data.nextPage : null,
       },
     };
+  }
+
+  if (input.action === 'update_profile') {
+    const currentUserId = assertUuid(actorId, 'actorId');
+    const userId = assertUuid(input.userId, 'userId');
+    await assertCurrentAdmin(authAdmin, currentUserId);
+    const values = profileValues(input.profile);
+    const { data, error } = await database.from('profiles')
+      .update(values)
+      .eq('id', userId)
+      .select('id,email,full_name,company_name,phone,created_at')
+      .single();
+    if (error || !data) throw new EdgeError('profile_update_failed', 'Não foi possível atualizar o perfil.', 502);
+    return { profile: data };
   }
 
   if (input.action !== 'promote') {

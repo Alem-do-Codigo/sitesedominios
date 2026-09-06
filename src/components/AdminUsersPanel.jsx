@@ -3,7 +3,7 @@ import { KeyRound, Pencil, RefreshCw, Save, Search, ShieldCheck, X } from 'lucid
 import ConfirmationModal from './ConfirmationModal';
 import { api } from '../lib/api';
 import { adminUserRows, profileUpdatePayload } from '../utils/adminUsers';
-import { listAdminUsers, promoteAdminUser } from '../utils/publishService';
+import { listAdminUsers, promoteAdminUser, updateAdminUserProfile } from '../utils/publishService';
 
 // ponytail: one Auth page covers the current scale; add server-side search/pagination above 100 users.
 const AUTH_USER_LIMIT = 100;
@@ -71,12 +71,7 @@ export default function AdminUsersPanel({ profiles, onProfileUpdated, currentUse
         setFeedback(null);
         try {
             const payload = profileUpdatePayload(draft);
-            const { data, error } = await api.from('profiles')
-                .update(payload)
-                .eq('id', editingId)
-                .select('id,email,full_name,company_name,phone,created_at')
-                .single();
-            if (error) throw new Error('Não foi possível atualizar o perfil.');
+            const { profile: data } = await updateAdminUserProfile(editingId, payload);
             onProfileUpdated(data);
             setEditingId(null);
             setFeedback({ type: 'success', text: `Perfil de ${data.email} atualizado.` });

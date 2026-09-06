@@ -4,3 +4,4 @@ export const domainPayload = (projectId, domain) => ({ projectId, domain: domain
 export const invitePayload = (email, fullName, siteTitle) => ({ email: email?.trim(), fullName: fullName?.trim(), siteTitle: siteTitle?.trim() });
 export const adminUsersListPayload = (page = 1, perPage = 50) => ({ action: 'list', page, perPage });
 export const adminUserPromotePayload = userId => ({ action: 'promote', userId: userId?.trim() });
+export const adminUserProfileUpdatePayload = (userId, profile) => ({ action: 'update_profile', userId: userId?.trim(), profile });

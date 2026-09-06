@@ -13,7 +13,7 @@ import {
     publishPayload,
     rollbackPayload,
 } from '../src/utils/publishPayloads.js';
-import { listAdminUsers, promoteAdminUser, publishSite } from '../src/utils/publishService.js';
+import * as publishService from '../src/utils/publishService.js';
 import { normalizeUser } from '../src/utils/authUser.js';
 import { adminProjectRows } from '../src/utils/adminProjectRows.js';
 import { adminUserRows, profileUpdatePayload } from '../src/utils/adminUsers.js';
@@ -117,7 +117,7 @@ assert.equal(urlUtils.normalizePanelLinkUrl('index.html'), 'index.html');
 assert.equal(urlUtils.normalizePanelLinkUrl('#contactos'), '#contactos');
 
 let invoked;
-await publishSite({ id: 'p1' }, {
+await publishService.publishSite({ id: 'p1' }, {
     invoke: async (name, body) => {
         invoked = { name, body };
         return { ok: true };
@@ -130,11 +130,24 @@ const invokeAdmin = async (name, body) => {
     adminInvocations.push({ name, body });
     return { ok: true };
 };
-await listAdminUsers({ page: 3, perPage: 20 }, { invoke: invokeAdmin });
-await promoteAdminUser('user-id', { invoke: invokeAdmin });
+await publishService.listAdminUsers({ page: 3, perPage: 20 }, { invoke: invokeAdmin });
+await publishService.promoteAdminUser('user-id', { invoke: invokeAdmin });
+await publishService.updateAdminUserProfile('user-id', {
+    full_name: 'Client Name',
+    company_name: 'Company',
+    phone: '910000000',
+}, { invoke: invokeAdmin });
 assert.deepEqual(adminInvocations, [
     { name: 'admin-users', body: { action: 'list', page: 3, perPage: 20 } },
     { name: 'admin-users', body: { action: 'promote', userId: 'user-id' } },
+    {
+        name: 'admin-users',
+        body: {
+            action: 'update_profile',
+            userId: 'user-id',
+            profile: { full_name: 'Client Name', company_name: 'Company', phone: '910000000' },
+        },
+    },
 ]);
 
 const calls = [];

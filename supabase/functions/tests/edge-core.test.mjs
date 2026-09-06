@@ -114,6 +114,89 @@ test('rejects admin user operations when the current Auth role was revoked', asy
   assert.equal(listed, 0);
 });
 
+test('rejects profile updates when the current Auth role was revoked', async () => {
+  let writes = 0;
+  await assert.rejects(
+    () => executeAdminUserAction({
+      actorId: USER_ID,
+      input: {
+        action: 'update_profile',
+        userId: OTHER_USER_ID,
+        profile: { full_name: 'Client Name', company_name: 'Company', phone: '910000000' },
+      },
+      authAdmin: {
+        getUserById: async () => ({
+          data: { user: { id: USER_ID, app_metadata: { role: 'client' } } },
+          error: null,
+        }),
+      },
+      database: {
+        from: () => {
+          writes += 1;
+          throw new Error('profile write must not run');
+        },
+      },
+    }),
+    (error) => error.code === 'forbidden',
+  );
+  assert.equal(writes, 0);
+});
+
+test('updates only allowlisted profile fields after revalidating the current admin', async () => {
+  let received;
+  const result = await executeAdminUserAction({
+    actorId: USER_ID,
+    input: {
+      action: 'update_profile',
+      userId: OTHER_USER_ID,
+      profile: {
+        full_name: ' Client Name ',
+        company_name: ' ',
+        phone: ' 910 000 000 ',
+        email: 'changed@example.pt',
+        role: 'admin',
+      },
+    },
+    authAdmin: {
+      getUserById: async (id) => ({
+        data: { user: { id, app_metadata: { role: 'admin' } } },
+        error: null,
+      }),
+    },
+    database: {
+      from: (table) => ({
+        update: (values) => ({
+          eq: (column, value) => ({
+            select: (columns) => ({
+              single: async () => {
+                received = { table, values, column, value, columns };
+                return {
+                  data: {
+                    id: OTHER_USER_ID,
+                    email: 'client@example.pt',
+                    ...values,
+                    created_at: '2026-09-01T10:00:00Z',
+                  },
+                  error: null,
+                };
+              },
+            }),
+          }),
+        }),
+      }),
+    },
+  });
+
+  assert.deepEqual(received, {
+    table: 'profiles',
+    values: { full_name: 'Client Name', company_name: null, phone: '910 000 000' },
+    column: 'id',
+    value: OTHER_USER_ID,
+    columns: 'id,email,full_name,company_name,phone,created_at',
+  });
+  assert.equal(result.profile.email, 'client@example.pt');
+});
+
 test('promotes only another client and preserves existing app metadata', async () => {
   let targetRole = 'client';
   let updated = 0;

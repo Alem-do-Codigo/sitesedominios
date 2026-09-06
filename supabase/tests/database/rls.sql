@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(32);
 
 insert into auth.users (id, email)
 values
@@ -104,6 +104,12 @@ select results_eq(
   'select title from public.projects order by title',
   array['Project A'::text],
   'user_metadata cannot promote a client to admin'
+);
+
+select results_eq(
+  $$update public.profiles set full_name = 'Owner A' where id = '00000000-0000-0000-0000-000000000001' returning id$$,
+  array['00000000-0000-0000-0000-000000000001'::uuid],
+  'a client can update the owned profile'
 );
 
 select lives_ok(
@@ -231,6 +237,11 @@ select results_eq(
   'select title from public.projects order by title',
   array['Project A'::text, 'Project B'::text],
   'admin access comes from app_metadata.role'
+);
+
+select is_empty(
+  $$update public.profiles set full_name = 'Forbidden direct edit' where id = '00000000-0000-0000-0000-000000000001' returning id$$,
+  'an admin cannot update another profile directly with a stale JWT role'
 );
 
 set local role service_role;

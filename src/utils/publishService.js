@@ -1,5 +1,6 @@
 import { api } from '../lib/api.js';
 import {
+    adminUserProfileUpdatePayload,
     adminUserPromotePayload,
     adminUsersListPayload,
     domainPayload,
@@ -29,3 +30,4 @@ export const configureDomain = (projectId, domain) => invoke('configure-domain',
 export const inviteAdminUser = (email, fullName, siteTitle) => invoke('admin-invite', invitePayload(email, fullName, siteTitle));
 export const listAdminUsers = ({ page = 1, perPage = 50 } = {}, { invoke: invokeOverride = invoke } = {}) => invokeOverride('admin-users', adminUsersListPayload(page, perPage));
 export const promoteAdminUser = (userId, { invoke: invokeOverride = invoke } = {}) => invokeOverride('admin-users', adminUserPromotePayload(userId));
+export const updateAdminUserProfile = (userId, profile, { invoke: invokeOverride = invoke } = {}) => invokeOverride('admin-users', adminUserProfileUpdatePayload(userId, profile));
