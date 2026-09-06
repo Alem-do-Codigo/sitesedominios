@@ -2,17 +2,18 @@
 
 > **For Codex:** Execute this plan one task at a time with TDD and one atomic commit per logical change.
 
-**Goal:** Complete the administration area with secure user listing, permitted profile editing, client promotion, password recovery, and client deletion.
+**Goal:** Complete the administration area with secure user listing, permitted profile editing, client promotion, and password recovery. Client deletion stays disabled until Cloudflare Pages and Storage cleanup can be guaranteed.
 
-**Architecture:** Keep ordinary profile updates behind the existing RLS grants. Put every Supabase Auth Admin operation in one `admin-users` Edge Function that validates the caller with `assertAdmin`, exposes an allowlisted response, and accepts a small action union. The browser continues to use the existing authenticated Edge invocation path; no service-role key or password is exposed to it.
+**Architecture:** Keep ordinary profile updates behind the existing RLS grants. Put every Supabase Auth Admin operation in one `admin-users` Edge Function that validates the caller with `assertAdmin`, revalidates the current Auth role, exposes an allowlisted response, and accepts only list or promotion actions. The browser continues to use the existing authenticated Edge invocation path; no service-role key or password is exposed to it.
 
 **Tech Stack:** React, Supabase JS/Auth, Supabase Edge Functions (Deno), Node built-in test runner, existing assert-based frontend tests.
 
 ## Security boundaries
 
 - Read roles only from `app_metadata`; never trust `user_metadata.role`.
-- Permit only `client -> admin` promotion. Do not demote or delete admins because already-issued access JWTs remain valid until expiry.
-- Delete only non-admin clients, never the caller, and re-read the target immediately before deletion.
+- Permit only `client -> admin` promotion. Do not demote administrators because already-issued access JWTs remain valid until expiry.
+- Revalidate the actor against Auth before every list or promotion operation, then re-read the promotion target.
+- Reject client deletion until Cloudflare Pages and Storage cleanup is complete and retry-safe.
 - Never let an administrator choose or view a password. Send the existing Supabase recovery email instead.
 - Update only `full_name`, `company_name`, and `phone` through the existing RLS/grants.
 - Do not add schema, plan, or module management. The current schema has no plan fields and `active_modules` has no admin update grant.
@@ -36,13 +37,13 @@
 - Create: `supabase/functions/_shared/admin-users.js`
 - Modify: `supabase/functions/tests/edge-core.test.mjs`
 
-- [ ] Add failing tests proving that list responses expose only `id`, `email`, `role`, and relevant timestamps.
-- [ ] Add failing tests proving promotion rejects self, missing users, admins, and roles other than `admin`.
-- [ ] Add failing tests proving deletion rejects self/admin targets and never calls `deleteUser` after rejection.
-- [ ] Run `npm run test:edge` and confirm the expected RED failure.
-- [ ] Implement the minimum dependency-injected functions for list, promotion, and client deletion.
-- [ ] Run `npm run test:edge` and confirm GREEN.
-- [ ] Commit the tested domain logic as `test: define secure admin user operations`.
+- [x] Add failing tests proving that list responses expose only `id`, `email`, `role`, and relevant timestamps.
+- [x] Add failing tests proving promotion rejects self, missing users, admins, and protected roles.
+- [x] Add a failing test proving `delete_client` is rejected without calling `deleteUser`.
+- [x] Run `npm run test:edge` and confirm the expected RED failures.
+- [x] Implement the minimum dependency-injected functions for list and promotion, with deletion explicitly rejected.
+- [x] Run `npm run test:edge` and confirm GREEN.
+- [x] Commit the domain logic and safety correction as `a15810c`, `b427555`, and `cb462f6`.
 
 ### Task 3: Expose one authenticated Edge Function
 
@@ -51,13 +52,14 @@
 - Modify: `supabase/config.toml`
 - Modify: `package.json`
 
-- [ ] Add one action-based handler using `withSupabase({ auth: 'user' })`, `assertAdmin`, and `jsonBody`.
-- [ ] Validate action, target ID, page, and page size at the trust boundary.
-- [ ] Use only `ctx.supabaseAdmin.auth.admin` for Auth Admin calls.
-- [ ] Register the function consistently with the existing local configuration.
-- [ ] Add the function to `typecheck:edge`.
-- [ ] Run `npm run test:edge` and `npm run typecheck:edge`.
-- [ ] Inspect the staged diff and commit as `feat: add secure admin user endpoint`.
+- [x] Add one action-based handler using `withSupabase({ auth: 'user' })`, `assertAdmin`, and `jsonBody`.
+- [x] Validate action, target ID, page, and page size at the trust boundary.
+- [x] Use only `ctx.supabaseAdmin.auth.admin` for Auth Admin calls.
+- [x] Register the function consistently with the existing local configuration.
+- [x] Add the function to `typecheck:edge`.
+- [x] Run `npm run test:edge`.
+- [ ] Run `npm run typecheck:edge` — blocked locally because Deno is not installed.
+- [x] Inspect the staged diff and commit as `feat: add secure admin user endpoint` (`124635b`).
 
 ### Task 4: Add frontend service contracts by TDD
 
@@ -66,12 +68,12 @@
 - Modify: `src/utils/publishPayloads.js`
 - Modify: `tests/frontend-core.test.js`
 
-- [ ] Add failing payload tests for list, promotion, and deletion actions.
-- [ ] Add failing service tests proving calls use the existing authenticated `invoke` path.
-- [ ] Run `npm run test:frontend` and confirm RED.
-- [ ] Implement only the required payload builders and service exports.
-- [ ] Run `npm run test:frontend` and confirm GREEN.
-- [ ] Inspect the staged diff and commit as `feat: add admin user service contracts`.
+- [x] Add failing payload tests for list and promotion actions.
+- [x] Add failing service tests proving calls use the existing authenticated `invoke` path.
+- [x] Run `npm run test:frontend` and confirm RED.
+- [x] Implement only the required payload builders and service exports.
+- [x] Run `npm run test:frontend` and confirm GREEN.
+- [x] Inspect the staged diff and commit as `feat: add admin user service contracts` (`363eb76`).
 
 ### Task 5: Add safe user management to the dashboard
 
@@ -80,15 +82,15 @@
 - Create or modify only if reuse is not sufficient: `src/utils/adminUsers.js`
 - Test: `tests/frontend-core.test.js`
 
-- [ ] Add a failing pure-logic test for allowlisted profile update payloads if a helper is required.
-- [ ] Load the Auth user list and merge it with existing profiles by user ID.
-- [ ] Add inline editing for `full_name`, `company_name`, and `phone` using the existing RLS-protected profile update.
-- [ ] Add a promotion action only for clients, with explicit confirmation.
-- [ ] Add password recovery using `resetPasswordForEmail` and `/update-password`.
-- [ ] Add typed confirmation before deleting a client and remove the row only after the Edge call succeeds.
-- [ ] Keep per-user pending state so unrelated rows remain usable.
-- [ ] Run `npm run test:frontend`, focused ESLint, and `npm run build`.
-- [ ] Inspect the staged diff and commit as `feat: complete secure admin user management`.
+- [x] Add a failing pure-logic test for allowlisted profile update payloads.
+- [x] Load the Auth user list and merge it with existing profiles by user ID.
+- [x] Add inline editing for `full_name`, `company_name`, and `phone` using the existing RLS-protected profile update.
+- [x] Add a promotion action only for clients, with explicit confirmation.
+- [x] Add password recovery using `resetPasswordForEmail` and `/update-password`.
+- [x] Keep client deletion unavailable in both UI and endpoint until external cleanup is safe.
+- [x] Keep per-user pending state so unrelated rows remain usable.
+- [x] Run `npm run test:frontend`, focused ESLint, and `npm run build`.
+- [x] Inspect the staged diff and commit profile editing and account management as `ffea8bf` and `5390fe1`.
 
 ### Task 6: Document and verify the complete increment
 
@@ -96,11 +98,13 @@
 - Modify: `CHANGELOG.md`
 - Modify if operational detail changed: `docs/runbook-cloudflare-supabase.md`
 
-- [ ] Document the new administration capabilities and explicit safety limits.
-- [ ] Run `npm test`.
-- [ ] Run `npm run typecheck:edge`.
-- [ ] Run focused ESLint for every changed JavaScript/JSX file.
-- [ ] Run `npm run build`.
-- [ ] Run `git diff --check` and review every staged diff.
-- [ ] Commit documentation separately as `docs: document secure admin user management`.
-- [ ] Report commits and any environment-dependent verification not available locally; do not push.
+- [x] Document the new administration capabilities and explicit safety limits.
+- [x] Run `npm test` (frontend core and 48 Edge tests pass).
+- [ ] Run `npm run typecheck:edge` — blocked locally because Deno is not installed.
+- [x] Run focused ESLint for every changed JavaScript/JSX file.
+- [x] Run `npm run build`.
+- [x] Run `git diff --check` and review every staged diff.
+- [x] Commit documentation separately as `docs: document secure admin user management`.
+- [x] Report commits and any environment-dependent verification not available locally; do not push.
+
+Local browser QA reached the expected `/login` guard, but the protected admin content could not be exercised without a local Auth session and `VITE_SUPABASE_URL`. No authentication bypass or production-session copy was used.

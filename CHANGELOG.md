@@ -8,3 +8,6 @@
 - Sanitização do HTML editável e bloqueio de URLs executáveis no painel Blokix.
 - Remoção do backend e das funcionalidades fora do âmbito v1.
 - Aplicação das migrations de produção por GitHub Actions.
+- Administração alargada de clientes, projectos, alojamento e domínios, com pesquisa e filtros.
+- Gestão segura de utilizadores: lista Auth limitada, edição de contacto, recuperação de password e promoção unidireccional `client -> admin`.
+- Revalidação da role administrativa no Auth antes de operações privilegiadas e rejeição da eliminação incompleta de clientes.

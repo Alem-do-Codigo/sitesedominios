@@ -12,7 +12,7 @@
 8. Para execução local, definir `SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`. Como `publish-scheduled` usa `auth: 'secret:cron'`, definir também `SUPABASE_SECRET_KEYS={"cron":"sb_secret_..."}`.
 9. Criar um token Cloudflare restrito à conta usada pelo Blokix, com apenas `Cloudflare Pages: Edit`, `Zone: Edit` e `DNS: Edit`. Adicionar `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` e `FORM_RATE_LIMIT_SALT` aos secrets das Edge Functions, por exemplo com `supabase secrets set --env-file D:\segredos\blokix-functions.env`.
 10. No Vault, criar `project_url` com o URL do projecto Supabase e `edge_cron_key` com o valor da secret key Supabase nomeada `cron`.
-11. Publicar as seis funções com `supabase functions deploy <nome-da-funcao>`: `admin-invite`, `configure-domain`, `publish-site`, `rollback-site`, `submit-form` e `publish-scheduled`.
+11. Publicar as sete funções com `supabase functions deploy <nome-da-funcao>`: `admin-invite`, `admin-users`, `configure-domain`, `publish-site`, `rollback-site`, `submit-form` e `publish-scheduled`.
 
 Não guardar valores reais no repositório nem usar chaves `anon`/`service_role` como configuração v1.
 
@@ -55,3 +55,10 @@ Cada site recebe um projecto Pages **Direct Upload**, criado pelas Edge Function
 - Publicação rejeitada: confirmar os limites de 500 ficheiros, 5 MiB por ficheiro e 50 MiB total.
 - Formulário rejeitado: confirmar domínio activo/origem, schema, tamanho máximo de 64 KiB e rate limit.
 - Antes de activar formulários públicos, testar a função no Supabase alojado: alterar manualmente `cf-connecting-ip` não pode evitar o limite de 10 pedidos em dez minutos. Se conseguir, manter os formulários desactivados até a plataforma fornecer um endereço de origem confiável; a função ignora `x-forwarded-for` enviado pelo cliente.
+
+## 7. Administrar utilizadores
+
+- Criar clientes apenas pelo convite do painel; não definir nem transmitir passwords.
+- Guardar papéis apenas em `app_metadata`. A promoção disponível é unidireccional: `client -> admin`.
+- Usar a recuperação de password do painel, que redirecciona para `/update-password`.
+- Não apagar clientes directamente na Auth. A remoção só pode ser adicionada quando limpar primeiro Cloudflare Pages e o prefixo do projecto no Storage de forma idempotente; a Zone Cloudflare não deve ser apagada sem prova de que pertence exclusivamente ao Blokix.
