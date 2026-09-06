@@ -12,7 +12,7 @@
 Existem exactamente sete:
 
 1. `admin-invite` — convida um cliente e cria o seu projecto.
-2. `admin-users` — lista campos Auth permitidos e promove clientes a administradores.
+2. `admin-users` — lista campos Auth permitidos, atualiza contactos e promove clientes a administradores.
 3. `configure-domain` — cria/configura Pages, zona e domínios e devolve os nameservers.
 4. `publish-site` — gera e publica uma versão completa do site.
 5. `rollback-site` — repõe um deployment anterior válido do mesmo projecto.
@@ -21,9 +21,9 @@ Existem exactamente sete:
 
 ## Administração e autorização
 
-Os papéis `admin` e `client` vivem apenas em `app_metadata`. Antes de listar contas ou promover um cliente, `admin-users` confirma novamente no Auth que o actor continua a ser administrador. O browser recebe apenas campos Auth permitidos e nunca recebe a secret key.
+Os papéis `admin` e `client` vivem apenas em `app_metadata`. Antes de listar contas, atualizar contactos de terceiros ou promover um cliente, `admin-users` confirma novamente no Auth que o actor continua a ser administrador. O browser recebe apenas campos Auth permitidos e nunca recebe a secret key.
 
-O painel permite editar `full_name`, `company_name` e `phone` através dos grants/RLS existentes, enviar a recuperação de password do Supabase e promover `client -> admin` com confirmação. Não permite despromoção nem eliminação. Uma eliminação segura teria primeiro de remover o projecto publicado no Cloudflare Pages e todos os objectos `uploads/{projectId}/` no Storage; apagar apenas `auth.users` deixaria recursos externos órfãos.
+O próprio utilizador pode editar o seu perfil através dos grants/RLS existentes. A edição administrativa de `full_name`, `company_name` e `phone` passa por `admin-users`; o RLS impede alterações diretas a perfis de terceiros. O painel também envia a recuperação de password do Supabase e promove `client -> admin` com confirmação. Não permite despromoção nem eliminação. Uma eliminação segura teria primeiro de remover o projecto publicado no Cloudflare Pages e todos os objectos `uploads/{projectId}/` no Storage; apagar apenas `auth.users` deixaria recursos externos órfãos.
 
 ## Fluxo de publicação
 

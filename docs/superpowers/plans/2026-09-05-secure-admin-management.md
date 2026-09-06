@@ -4,7 +4,7 @@
 
 **Goal:** Complete the administration area with secure user listing, permitted profile editing, client promotion, and password recovery. Client deletion stays disabled until Cloudflare Pages and Storage cleanup can be guaranteed.
 
-**Architecture:** Keep ordinary profile updates behind the existing RLS grants. Put every Supabase Auth Admin operation in one `admin-users` Edge Function that validates the caller with `assertAdmin`, revalidates the current Auth role, exposes an allowlisted response, and accepts only list or promotion actions. The browser continues to use the existing authenticated Edge invocation path; no service-role key or password is exposed to it.
+**Architecture:** Keep self-profile updates behind the existing RLS grants. Put administrative profile updates and every Supabase Auth Admin operation in one `admin-users` Edge Function that validates the caller with `assertAdmin`, revalidates the current Auth role, exposes allowlisted responses, and accepts only list, profile update, or promotion actions. The browser continues to use the existing authenticated Edge invocation path; no service-role key or password is exposed to it.
 
 **Tech Stack:** React, Supabase JS/Auth, Supabase Edge Functions (Deno), Node built-in test runner, existing assert-based frontend tests.
 
@@ -12,11 +12,11 @@
 
 - Read roles only from `app_metadata`; never trust `user_metadata.role`.
 - Permit only `client -> admin` promotion. Do not demote administrators because already-issued access JWTs remain valid until expiry.
-- Revalidate the actor against Auth before every list or promotion operation, then re-read the promotion target.
+- Revalidate the actor against Auth before every list, administrative profile update, or promotion operation, then re-read the promotion target.
 - Reject client deletion until Cloudflare Pages and Storage cleanup is complete and retry-safe.
 - Never let an administrator choose or view a password. Send the existing Supabase recovery email instead.
-- Update only `full_name`, `company_name`, and `phone` through the existing RLS/grants.
-- Do not add schema, plan, or module management. The current schema has no plan fields and `active_modules` has no admin update grant.
+- Update only `full_name`, `company_name`, and `phone`; direct RLS updates are limited to the user's own profile.
+- Do not add plan or module management schema. The current schema has no plan fields and `active_modules` has no admin update grant.
 - Do not push or open a pull request without separate authorization.
 
 ### Task 1: Commit the secure project overview
@@ -58,7 +58,7 @@
 - [x] Register the function consistently with the existing local configuration.
 - [x] Add the function to `typecheck:edge`.
 - [x] Run `npm run test:edge`.
-- [ ] Run `npm run typecheck:edge` — blocked locally because Deno is not installed.
+- [x] Run the Edge typecheck with Deno 2 through `npx`.
 - [x] Inspect the staged diff and commit as `feat: add secure admin user endpoint` (`124635b`).
 
 ### Task 4: Add frontend service contracts by TDD
@@ -84,7 +84,7 @@
 
 - [x] Add a failing pure-logic test for allowlisted profile update payloads.
 - [x] Load the Auth user list and merge it with existing profiles by user ID.
-- [x] Add inline editing for `full_name`, `company_name`, and `phone` using the existing RLS-protected profile update.
+- [x] Add inline editing for `full_name`, `company_name`, and `phone` through the revalidated `admin-users` Edge Function.
 - [x] Add a promotion action only for clients, with explicit confirmation.
 - [x] Add password recovery using `resetPasswordForEmail` and `/update-password`.
 - [x] Keep client deletion unavailable in both UI and endpoint until external cleanup is safe.
@@ -99,8 +99,8 @@
 - Modify if operational detail changed: `docs/runbook-cloudflare-supabase.md`
 
 - [x] Document the new administration capabilities and explicit safety limits.
-- [x] Run `npm test` (frontend core and 48 Edge tests pass).
-- [ ] Run `npm run typecheck:edge` — blocked locally because Deno is not installed.
+- [x] Run `npm test` (frontend core and 50 Edge tests pass).
+- [x] Run the Edge typecheck with Deno 2 through `npx`.
 - [x] Run focused ESLint for every changed JavaScript/JSX file.
 - [x] Run `npm run build`.
 - [x] Run `git diff --check` and review every staged diff.
@@ -108,3 +108,5 @@
 - [x] Report commits and any environment-dependent verification not available locally; do not push.
 
 Local browser QA reached the expected `/login` guard, but the protected admin content could not be exercised without a local Auth session and `VITE_SUPABASE_URL`. No authentication bypass or production-session copy was used.
+
+The new profile RLS pgTAP cases could not run locally because Docker Desktop returned HTTP 500 while inspecting the existing Supabase database container; CI remains the clean-database gate for the migration.

@@ -61,5 +61,6 @@ Cada site recebe um projecto Pages **Direct Upload**, criado pelas Edge Function
 
 - Criar clientes apenas pelo convite do painel; não definir nem transmitir passwords.
 - Guardar papéis apenas em `app_metadata`. A promoção disponível é unidireccional: `client -> admin`.
+- Editar perfis de terceiros apenas por `admin-users`; o acesso autenticado direto fica limitado ao próprio perfil.
 - Usar a recuperação de password do painel, que redirecciona para `/update-password`.
 - Não apagar clientes directamente na Auth. A remoção só pode ser adicionada quando limpar primeiro Cloudflare Pages e o prefixo do projecto no Storage de forma idempotente; a Zone Cloudflare não deve ser apagada sem prova de que pertence exclusivamente ao Blokix.
