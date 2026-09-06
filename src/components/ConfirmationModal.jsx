@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useId, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X, AlertTriangle, CheckCircle, HelpCircle } from 'lucide-react';
 import LoadingSpinner from './LoadingSpinner';
@@ -18,13 +18,8 @@ const ConfirmationModal = ({
     inputPlaceholder = '',
     inputLabel = ''
 }) => {
+    const inputId = useId();
     const [inputValue, setInputValue] = useState('');
-
-    useEffect(() => {
-        if (isOpen && showInput) {
-            setInputValue(initialInputValue || '');
-        }
-    }, [isOpen, showInput, initialInputValue]);
 
     const handleConfirm = () => {
         if (showInput) {
@@ -56,7 +51,7 @@ const ConfirmationModal = ({
         <Dialog.Root open={isOpen} onOpenChange={(open) => !open && !isLoading && onClose()}>
             <Dialog.Portal>
                 <Dialog.Overlay className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] animate-in fade-in duration-200" />
-                <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-slate-800 rounded-[5px] shadow-2xl w-full max-w-md overflow-hidden z-[70] animate-in zoom-in-95 duration-200 p-0 border border-slate-100 dark:border-slate-700">
+                <Dialog.Content onOpenAutoFocus={() => showInput && setInputValue(initialInputValue || '')} className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-slate-800 rounded-[5px] shadow-2xl w-full max-w-md overflow-hidden z-[70] animate-in zoom-in-95 duration-200 p-0 border border-slate-100 dark:border-slate-700">
 
                     <div className="p-6">
                         <div className="flex items-start gap-4">
@@ -76,8 +71,9 @@ const ConfirmationModal = ({
 
                                 {showInput && (
                                     <div className="mt-4">
-                                        {inputLabel && <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{inputLabel}</label>}
+                                        {inputLabel && <label htmlFor={inputId} className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{inputLabel}</label>}
                                         <input
+                                            id={inputId}
                                             type="text"
                                             value={inputValue}
                                             onChange={(e) => setInputValue(e.target.value)}
@@ -85,7 +81,7 @@ const ConfirmationModal = ({
                                             className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-[5px] focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                                             autoFocus
                                             onKeyDown={(e) => {
-                                                if (e.key === 'Enter') handleConfirm();
+                                                if (e.key === 'Enter' && inputValue.trim()) handleConfirm();
                                             }}
                                         />
                                     </div>
