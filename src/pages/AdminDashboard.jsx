@@ -159,6 +159,7 @@ export default function AdminDashboard() {
                 <AdminUsersPanel
                     profiles={profiles}
                     loading={loading}
+                    currentUserId={user?.id}
                     onProfileUpdated={updated => setProfiles(current => current.map(profile => profile.id === updated.id ? updated : profile))}
                 />
 

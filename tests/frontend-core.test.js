@@ -16,7 +16,7 @@ import {
 import { listAdminUsers, promoteAdminUser, publishSite } from '../src/utils/publishService.js';
 import { normalizeUser } from '../src/utils/authUser.js';
 import { adminProjectRows } from '../src/utils/adminProjectRows.js';
-import { adminProfileRows, profileUpdatePayload } from '../src/utils/adminUsers.js';
+import { adminUserRows, profileUpdatePayload } from '../src/utils/adminUsers.js';
 import { createPanelHtmlSanitizer } from '../src/utils/sanitizePanelHtml.js';
 import * as urlUtils from '../src/utils/urlUtils.js';
 
@@ -71,13 +71,26 @@ assert.deepEqual(profileUpdatePayload({
     phone: '912 345 678',
 });
 assert.throws(() => profileUpdatePayload({ full_name: ' ' }), /nome completo/i);
-assert.deepEqual(
-    adminProfileRows([
-        { id: 'u1', full_name: 'Ana Silva', email: 'ana@example.pt', company_name: 'Exemplo' },
-        { id: 'u2', full_name: 'Bruno Lima', email: 'bruno@example.pt', company_name: 'Outra' },
-    ], ' EXEMPLO ').map(profile => profile.id),
-    ['u1'],
-);
+const accountRows = adminUserRows({
+    users: [
+        { id: 'u1', email: 'client@example.pt', role: 'client', createdAt: '2026-09-01T10:00:00Z' },
+        { id: 'u3', email: 'admin@example.pt', role: 'admin', createdAt: '2026-09-02T10:00:00Z' },
+    ],
+    profiles: [
+        { id: 'u1', email: 'old@example.pt', full_name: 'Cliente Exemplo', company_name: 'Empresa' },
+        { id: 'u2', email: 'orphan@example.pt', full_name: 'Perfil Órfão' },
+    ],
+    query: ' EMPRESA ',
+    role: 'client',
+});
+assert.deepEqual(accountRows.map(row => [row.id, row.email, row.role, row.profile?.full_name, row.hasAuth]), [
+    ['u1', 'client@example.pt', 'client', 'Cliente Exemplo', true],
+]);
+assert.deepEqual(adminUserRows({
+    users: [],
+    profiles: [{ id: 'u2', email: 'orphan@example.pt', full_name: 'Perfil Órfão' }],
+    role: 'protected',
+}).map(row => [row.id, row.role, row.hasAuth]), [['u2', 'protected', false]]);
 
 let sanitizerCall;
 const sanitizePanelHtml = createPanelHtmlSanitizer({

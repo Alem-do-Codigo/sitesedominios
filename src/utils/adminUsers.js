@@ -13,13 +13,33 @@ export const profileUpdatePayload = (profile = {}) => {
     };
 };
 
-export const adminProfileRows = (profiles = [], query = '') => {
+export const adminUserRows = ({ users = [], profiles = [], query = '', role = 'all' } = {}) => {
+    const profilesById = new Map(profiles.map(profile => [profile.id, profile]));
+    const authIds = new Set(users.map(user => user.id));
+    const rows = users.map(user => ({
+        ...user,
+        email: user.email || profilesById.get(user.id)?.email || '',
+        profile: profilesById.get(user.id),
+        hasAuth: true,
+    }));
+    for (const profile of profiles) {
+        if (!authIds.has(profile.id)) rows.push({
+            id: profile.id,
+            email: profile.email || '',
+            role: 'protected',
+            profile,
+            hasAuth: false,
+        });
+    }
     const search = text(query).toLowerCase();
-    if (!search) return profiles;
-    return profiles.filter(profile => [
-        profile.full_name,
-        profile.email,
-        profile.company_name,
-        profile.phone,
-    ].some(value => text(value).toLowerCase().includes(search)));
+    return rows.filter(row => {
+        const matchesRole = role === 'all' || row.role === role;
+        const matchesSearch = !search || [
+            row.email,
+            row.profile?.full_name,
+            row.profile?.company_name,
+            row.profile?.phone,
+        ].some(value => text(value).toLowerCase().includes(search));
+        return matchesRole && matchesSearch;
+    });
 };
