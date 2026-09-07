@@ -147,3 +147,39 @@ function markerContent(marker) {
 function textFile(files, path) {
   return new TextDecoder().decode(files.find((file) => file.path === path).bytes);
 }
+
+test('publishes saved page SEO and excludes only opted-out pages from the sitemap', () => {
+  const files = generateSiteFiles(snapshot({ pages: [
+    { title: 'Clara & Crédito', slug: 'demo', content: [], seo_settings: {
+      description: 'Descrição "fictícia"', keywords: 'crédito, demo',
+      robots_index: false, robots_follow: false, in_sitemap: false,
+      canonical_url: 'https://example.pt/demo', og_title: 'Clara social',
+      og_description: 'Descrição social', og_image: 'https://example.pt/cover.png',
+    } },
+    { title: 'Home', slug: 'home', content: [] },
+  ] }));
+  const html = textFile(files, 'demo.html');
+  assert.match(html, /<title>Clara &amp; Crédito<\/title>/);
+  assert.match(html, /name="robots" content="noindex, nofollow"/);
+  assert.match(html, /name="description" content="Descrição &quot;fictícia&quot;"/);
+  assert.match(html, /name="keywords" content="crédito, demo"/);
+  assert.match(html, /rel="canonical" href="https:\/\/example.pt\/demo"/);
+  assert.match(html, /property="og:title" content="Clara social"/);
+  assert.match(html, /name="twitter:description" content="Descrição social"/);
+  assert.match(html, /property="og:image" content="https:\/\/example.pt\/cover.png"/);
+  assert.doesNotMatch(textFile(files, 'sitemap.xml'), /demo\.html/);
+  assert.match(textFile(files, 'sitemap.xml'), /<loc>https:\/\/example.pt\/<\/loc>/);
+  assert.match(textFile(files, 'index.html'), /name="robots" content="index, follow"/);
+  assert.match(textFile(files, 'index.html'), /<title>Home<\/title>/);
+});
+
+test('escapes titles and metadata instead of interpreting them as markup', () => {
+  const value = '</title><script>alert("demo")</script>';
+  const files = generateSiteFiles(snapshot({ pages: [{ title: value, slug: 'home', content: [], seo_settings: {
+    description: value, og_title: value, og_description: value,
+    canonical_url: 'https://example.pt/" onload="alert(1)',
+  } }] }));
+  const html = textFile(files, 'index.html');
+  assert.match(html, /<title>&lt;\/title&gt;&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>alert\("demo"\)<\/script>|" onload="alert/);
+});

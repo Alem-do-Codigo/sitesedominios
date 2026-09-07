@@ -2,6 +2,8 @@ import { renderComponentHtml } from './componentRenderers.js';
 import { getFilenameFromUrl } from './urlUtils.js';
 import { resolveFontTokens, getRichTextContentCss } from './fontList.js';
 
+const escapeMetadata = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
 const getImageSeoAttributes = (url, mediaMetadata, altFallback = '') => {
     if (!url) return '';
     const filename = getFilenameFromUrl(url);
@@ -803,20 +805,20 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${context.title || 'Minha Landing Page'}</title>
-        <meta name="robots" content="${context.robots || 'index, follow'}">
-        ${context.description ? `<meta name="description" content="${context.description}">` : ''}
-        ${context.keywords ? `<meta name="keywords" content="${context.keywords}">` : ''}
-        ${context.canonicalUrl ? `<link rel="canonical" href="${context.canonicalUrl}">` : ''}
+        <title>${escapeMetadata(context.title || 'Minha Landing Page')}</title>
+        <meta name="robots" content="${escapeMetadata(context.robots || 'index, follow')}">
+        ${context.description ? `<meta name="description" content="${escapeMetadata(context.description)}">` : ''}
+        ${context.keywords ? `<meta name="keywords" content="${escapeMetadata(context.keywords)}">` : ''}
+        ${context.canonicalUrl ? `<link rel="canonical" href="${escapeMetadata(context.canonicalUrl)}">` : ''}
         <meta property="og:type" content="website">
-        <meta property="og:title" content="${context.ogTitle || context.title || ''}">
-        ${(context.ogDescription || context.description) ? `<meta property="og:description" content="${context.ogDescription || context.description}">` : ''}
-        ${context.ogImage ? `<meta property="og:image" content="${context.ogImage}">` : ''}
-        ${context.canonicalUrl ? `<meta property="og:url" content="${context.canonicalUrl}">` : ''}
+        <meta property="og:title" content="${escapeMetadata(context.ogTitle || context.title || '')}">
+        ${(context.ogDescription || context.description) ? `<meta property="og:description" content="${escapeMetadata(context.ogDescription || context.description)}">` : ''}
+        ${context.ogImage ? `<meta property="og:image" content="${escapeMetadata(context.ogImage)}">` : ''}
+        ${context.canonicalUrl ? `<meta property="og:url" content="${escapeMetadata(context.canonicalUrl)}">` : ''}
         <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:title" content="${context.ogTitle || context.title || ''}">
-        ${(context.ogDescription || context.description) ? `<meta name="twitter:description" content="${context.ogDescription || context.description}">` : ''}
-        ${context.ogImage ? `<meta name="twitter:image" content="${context.ogImage}">` : ''}
+        <meta name="twitter:title" content="${escapeMetadata(context.ogTitle || context.title || '')}">
+        ${(context.ogDescription || context.description) ? `<meta name="twitter:description" content="${escapeMetadata(context.ogDescription || context.description)}">` : ''}
+        ${context.ogImage ? `<meta name="twitter:image" content="${escapeMetadata(context.ogImage)}">` : ''}
         ${lcpImageUrl ? `<link rel="preload" as="image" href="${lcpImageUrl}" fetchpriority="high">` : ''}
         ${context.favicon ? `<link rel="icon" type="image/png" href="${context.favicon}">` : ''}
         ${context.metaPixelId ? `<!-- Meta Pixel Code -->

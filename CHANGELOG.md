@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Publicação respeita o SEO guardado, as diretivas de indexação e a exclusão do sitemap, com escape dos metadados HTML.
 - Migração do runtime para Cloudflare Pages e Supabase.
 - Publicação estática idempotente, agendada e com rollback.
 - Formulários públicos validados e limitados, sem expor chaves Supabase.
