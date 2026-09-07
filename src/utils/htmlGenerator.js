@@ -2,6 +2,8 @@ import { renderComponentHtml } from './componentRenderers.js';
 import { getFilenameFromUrl } from './urlUtils.js';
 import { resolveFontTokens, getRichTextContentCss } from './fontList.js';
 
+const escapeMetadata = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
 const getImageSeoAttributes = (url, mediaMetadata, altFallback = '') => {
     if (!url) return '';
     const filename = getFilenameFromUrl(url);
@@ -645,26 +647,24 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
             terms: { title: 'Termos de Uso', content: context.termsOfUseContent || '' },
             cookies: { title: 'Política de Cookies', content: context.cookiePolicyContent || '' },
         };
-        const hasAnyContent = Object.values(docs).some(d => d.content.trim());
-        if (!hasAnyContent) return '';
-
         const escAttr = (s) => String(s || '').replace(/"/g, '&quot;');
         const sourcesHtml = Object.entries(docs).map(([key, d]) => `
             <div data-legal-source="${key}" data-legal-title="${escAttr(d.title)}">${resolveFontTokens(d.content, context.primaryFont, context.secondaryFont) || '<p>Conteúdo não configurado.</p>'}</div>
         `).join('');
 
         return `
-        <div id="blx-legal-modal" style="display:none; position:fixed; inset:0; z-index:99999; align-items:center; justify-content:center; background:rgba(0,0,0,0.6); padding:16px;">
+        <dialog id="blx-legal-modal" aria-labelledby="blx-legal-title" style="border:0; background:transparent; padding:16px; width:100%; max-width:592px; max-height:100vh;">
             <style>
+                #blx-legal-modal::backdrop { background:rgba(0,0,0,0.6); }
                 #blx-legal-body a { color: ${legalLinkColor}; }
                 ${getRichTextContentCss('#blx-legal-body')}
             </style>
             <div style="background:#fff; border-radius:15px; max-width:560px; width:100%; max-height:80vh; overflow-y:auto; overflow-x:hidden; padding:24px; position:relative; box-sizing:border-box;">
-                <button id="blx-legal-close" type="button" style="position:absolute; top:12px; right:12px; background:none; border:none; cursor:pointer; font-size:20px; line-height:1; color:#94a3b8;">&times;</button>
+                <button id="blx-legal-close" type="button" aria-label="Fechar" style="position:absolute; top:12px; right:12px; background:none; border:none; cursor:pointer; font-size:20px; line-height:1; color:#94a3b8;">&times;</button>
                 <h3 id="blx-legal-title" style="font-size:18px; font-weight:700; color:#1e293b; margin:0 0 16px;"></h3>
                 <div id="blx-legal-body" style="font-size:14px; color:#475569; line-height:1.6; word-break:break-word; overflow-wrap:break-word;"></div>
             </div>
-        </div>
+        </dialog>
         <div style="display:none;">${sourcesHtml}</div>
         <script>
             window.blxOpenLegal = function(doc) {
@@ -675,15 +675,15 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
                 if (!modal || !bodyEl) return;
                 if (titleEl) titleEl.textContent = src ? (src.getAttribute('data-legal-title') || '') : '';
                 bodyEl.innerHTML = src ? src.innerHTML : '<p>Conteúdo não configurado.</p>';
-                modal.style.display = 'flex';
+                if (!modal.open) modal.showModal();
                 if (typeof lucide !== 'undefined') lucide.createIcons();
             };
             (function() {
                 var modal = document.getElementById('blx-legal-modal');
                 var closeBtn = document.getElementById('blx-legal-close');
                 if (!modal) return;
-                if (closeBtn) closeBtn.addEventListener('click', function() { modal.style.display = 'none'; });
-                modal.addEventListener('click', function(e) { if (e.target === modal) modal.style.display = 'none'; });
+                if (closeBtn) closeBtn.addEventListener('click', function() { modal.close(); });
+                modal.addEventListener('click', function(e) { if (e.target === modal) modal.close(); });
             })();
         </script>
         `;
@@ -803,20 +803,20 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${context.title || 'Minha Landing Page'}</title>
-        <meta name="robots" content="${context.robots || 'index, follow'}">
-        ${context.description ? `<meta name="description" content="${context.description}">` : ''}
-        ${context.keywords ? `<meta name="keywords" content="${context.keywords}">` : ''}
-        ${context.canonicalUrl ? `<link rel="canonical" href="${context.canonicalUrl}">` : ''}
+        <title>${escapeMetadata(context.title || 'Minha Landing Page')}</title>
+        <meta name="robots" content="${escapeMetadata(context.robots || 'index, follow')}">
+        ${context.description ? `<meta name="description" content="${escapeMetadata(context.description)}">` : ''}
+        ${context.keywords ? `<meta name="keywords" content="${escapeMetadata(context.keywords)}">` : ''}
+        ${context.canonicalUrl ? `<link rel="canonical" href="${escapeMetadata(context.canonicalUrl)}">` : ''}
         <meta property="og:type" content="website">
-        <meta property="og:title" content="${context.ogTitle || context.title || ''}">
-        ${(context.ogDescription || context.description) ? `<meta property="og:description" content="${context.ogDescription || context.description}">` : ''}
-        ${context.ogImage ? `<meta property="og:image" content="${context.ogImage}">` : ''}
-        ${context.canonicalUrl ? `<meta property="og:url" content="${context.canonicalUrl}">` : ''}
+        <meta property="og:title" content="${escapeMetadata(context.ogTitle || context.title || '')}">
+        ${(context.ogDescription || context.description) ? `<meta property="og:description" content="${escapeMetadata(context.ogDescription || context.description)}">` : ''}
+        ${context.ogImage ? `<meta property="og:image" content="${escapeMetadata(context.ogImage)}">` : ''}
+        ${context.canonicalUrl ? `<meta property="og:url" content="${escapeMetadata(context.canonicalUrl)}">` : ''}
         <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:title" content="${context.ogTitle || context.title || ''}">
-        ${(context.ogDescription || context.description) ? `<meta name="twitter:description" content="${context.ogDescription || context.description}">` : ''}
-        ${context.ogImage ? `<meta name="twitter:image" content="${context.ogImage}">` : ''}
+        <meta name="twitter:title" content="${escapeMetadata(context.ogTitle || context.title || '')}">
+        ${(context.ogDescription || context.description) ? `<meta name="twitter:description" content="${escapeMetadata(context.ogDescription || context.description)}">` : ''}
+        ${context.ogImage ? `<meta name="twitter:image" content="${escapeMetadata(context.ogImage)}">` : ''}
         ${lcpImageUrl ? `<link rel="preload" as="image" href="${lcpImageUrl}" fetchpriority="high">` : ''}
         ${context.favicon ? `<link rel="icon" type="image/png" href="${context.favicon}">` : ''}
         ${context.metaPixelId ? `<!-- Meta Pixel Code -->

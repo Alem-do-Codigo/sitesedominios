@@ -10,6 +10,7 @@ import TemplateManager from '../components/TemplateManager';
 import ProjectSettings from './ProjectSettings';
 import { publishSite, rollbackSite } from '../utils/publishService';
 import { useMediaPreviews } from '../hooks/useMediaPreviews';
+import { submissionDisplayRows } from '../utils/submissionDisplay';
 
 const tabs = ['páginas', 'blog', 'menus', 'formulários', 'templates', 'media', 'submissões', 'publicação', 'definições'];
 
@@ -30,7 +31,7 @@ export default function ProjectDashboard() {
             api.from('pages').select('id,title,slug,created_at').eq('project_id', projectId).order('created_at'),
             api.from('project_hosting').select('*').eq('project_id', projectId).maybeSingle(),
             api.from('deployments').select('*').eq('project_id', projectId).order('created_at', { ascending: false }),
-            api.from('submissions').select('id,created_at,data,form:forms(title)').eq('project_id', projectId).order('created_at', { ascending: false }),
+            api.from('submissions').select('id,created_at,data,form:forms(title,schema)').eq('project_id', projectId).order('created_at', { ascending: false }),
         ]);
         const failure = results.find(result => result.error)?.error;
         if (failure) return setError(failure.message);
@@ -111,7 +112,7 @@ export default function ProjectDashboard() {
                 {activeTab === 'templates' && <TemplateManager projectId={projectId} pages={pages} />}
                 {activeTab === 'media' && <MediaGallery projectId={projectId} />}
                 {activeTab === 'definições' && <ProjectSettings />}
-                {activeTab === 'submissões' && <div className="grid gap-4"><h2 className="font-semibold">Submissões</h2>{submissions.length ? submissions.map(item => <article key={item.id} className="border-b pb-4"><p className="font-medium">{item.form?.title || 'Formulário'} · {new Date(item.created_at).toLocaleString('pt-PT')}</p><dl className="mt-2 grid gap-1 text-sm">{Object.entries(item.data || {}).map(([key, value]) => <div key={key} className="grid grid-cols-[minmax(8rem,1fr)_2fr] gap-2"><dt className="font-medium">{key}</dt><dd className="break-words">{Array.isArray(value) ? value.join(', ') : String(value ?? '')}</dd></div>)}</dl></article>) : <p>Sem submissões.</p>}</div>}
+                {activeTab === 'submissões' && <div className="grid gap-4"><h2 className="font-semibold">Submissões</h2>{submissions.length ? submissions.map(item => <article key={item.id} className="border-b pb-4"><p className="font-medium">{item.form?.title || 'Formulário'} · {new Date(item.created_at).toLocaleString('pt-PT')}</p><dl className="mt-2 grid gap-1 text-sm">{submissionDisplayRows(item.data, item.form?.schema).map(row => <div key={row.key} className="grid grid-cols-[minmax(8rem,1fr)_2fr] gap-2"><dt className="font-medium">{row.label}</dt><dd className="break-words">{row.value}</dd></div>)}</dl></article>) : <p>Sem submissões.</p>}</div>}
                 {activeTab === 'publicação' && <div className="grid gap-6"><section><h2 className="font-semibold mb-3">Hosting</h2>{hosting ? <div className="grid gap-2 text-sm"><p>Estado: <strong>{hosting.status}</strong></p><p>Nameservers: {hosting.nameservers?.join(', ') || '—'}</p><p>URL: {hosting.pages_url || '—'}</p><p>Domínio: {hosting.domain || '—'}</p>{hosting.last_error && <p className="text-red-600">{hosting.last_error}</p>}</div> : <p>Hosting ainda não configurado.</p>}</section><section><h2 className="font-semibold mb-3">Histórico de publicações</h2>{deployments.length ? deployments.map(item => <div key={item.id} className="flex justify-between border-b py-3"><span>{new Date(item.created_at).toLocaleString('pt-PT')} · {item.status}</span>{item.status === 'success' && <button className="underline" disabled={busy} onClick={() => run(() => rollbackSite(projectId, item.id), 'Rollback concluído.')}>Rollback</button>}</div>) : <p>Sem publicações.</p>}</section></div>}
             </section>
         </div>

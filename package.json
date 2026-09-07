@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "npm run test:frontend && npm run test:edge",
-    "test:frontend": "node tests/frontend-core.test.js",
+    "test:frontend": "node --test tests/*.test.js",
     "test:edge": "node --test supabase/functions/tests/*.mjs",
     "typecheck:edge": "deno check --node-modules-dir=none supabase/functions/admin-invite/index.ts supabase/functions/admin-users/index.ts supabase/functions/configure-domain/index.ts supabase/functions/publish-scheduled/index.ts supabase/functions/publish-site/index.ts supabase/functions/rollback-site/index.ts supabase/functions/submit-form/index.ts"
   },

@@ -34,22 +34,24 @@ export function generateSiteFiles(snapshot, options = {}) {
     forms: publishedForms,
     posts: visiblePosts,
     menus,
+    templates: snapshot.templates || [],
     submitFormUrl: options.submitFormUrl,
     baseUrl,
   };
   const pages = (snapshot.pages || []).map((page) => ({
     path: pageFilename(page.slug),
-    html: generateHTML(page.content, menus, { ...common, pageTitle: page.title }),
+    html: generateHTML(page.content, menus, { ...common, ...pageMetadata(page) }),
+    inSitemap: page.seo_settings?.in_sitemap !== false,
   }));
   const postTemplate = singlePostTemplate(snapshot.templates || []);
   for (const post of visiblePosts) {
     pages.push({
       path: pageFilename(post.slug),
-      html: generateHTML(postTemplate?.content || post.content, menus, { ...common, currentPost: post, pageTitle: post.title }),
+      html: generateHTML(postTemplate?.content || post.content, menus, { ...common, currentPost: post, ...pageMetadata(post) }),
     });
   }
   assertUniqueOutputPaths(pages);
-  const urls = pages.map((page) => `${baseUrl || ''}/${page.path === 'index.html' ? '' : page.path}`);
+  const urls = pages.filter((page) => page.inSitemap !== false).map((page) => `${baseUrl || ''}/${page.path === 'index.html' ? '' : page.path}`);
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((url) => `<url><loc>${escapeXml(url)}</loc></url>`).join('')}</urlset>`;
   const robots = `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`;
   return [
@@ -57,6 +59,20 @@ export function generateSiteFiles(snapshot, options = {}) {
     { path: 'sitemap.xml', bytes: encoder.encode(sitemap), contentType: 'application/xml' },
     { path: 'robots.txt', bytes: encoder.encode(robots), contentType: 'text/plain' },
   ];
+}
+
+function pageMetadata(page) {
+  const seo = page.seo_settings || {};
+  return {
+    title: page.title,
+    description: seo.description,
+    keywords: seo.keywords,
+    canonicalUrl: seo.canonical_url,
+    ogTitle: seo.og_title,
+    ogDescription: seo.og_description,
+    ogImage: seo.og_image,
+    robots: `${seo.robots_index === false ? 'noindex' : 'index'}, ${seo.robots_follow === false ? 'nofollow' : 'follow'}`,
+  };
 }
 
 export function duePosts(posts, now = new Date()) {
