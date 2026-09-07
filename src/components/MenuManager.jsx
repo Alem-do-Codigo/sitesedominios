@@ -275,7 +275,7 @@ const MenuManager = ({ projectId, pages }) => {
         <>
         <PublishOverlay visible={isPublishing} progress={publishProgress} label={publishLabel} />
         {notification && (
-            <div className={`fixed top-6 right-6 z-[200] flex items-center gap-3 px-5 py-3 rounded-[5px] shadow-2xl border animate-in fade-in slide-in-from-right-8 duration-300 ${
+            <div className={`fixed inset-x-4 top-4 z-[200] flex items-center gap-3 rounded-[5px] border px-4 py-3 shadow-2xl sm:inset-x-auto sm:right-6 sm:top-6 sm:px-5 animate-in fade-in slide-in-from-right-8 duration-300 ${
                 notification.type === 'success'
                     ? 'bg-white dark:bg-slate-800 border-green-100 dark:border-green-900/30 text-green-800 dark:text-green-200'
                     : 'bg-white dark:bg-slate-800 border-red-100 dark:border-red-900/30 text-red-800 dark:text-red-200'
@@ -292,9 +292,9 @@ const MenuManager = ({ projectId, pages }) => {
                 <span className="font-semibold text-sm">{notification.message}</span>
             </div>
         )}
-        <div className="flex h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-[5px] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors">
+        <div className="flex min-h-[32rem] flex-col rounded-[5px] border border-slate-200 bg-white shadow-sm transition-colors dark:border-slate-700 dark:bg-slate-800 lg:h-[calc(100dvh-10rem)] lg:flex-row lg:overflow-hidden">
             {/* Sidebar List */}
-            <div className="w-64 border-r border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 flex flex-col">
+            <div className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50 lg:w-64 lg:border-b-0 lg:border-r">
                 <div className="p-4 border-b border-slate-200 dark:border-slate-700 space-y-3">
                     <h3 className="font-semibold text-slate-700 dark:text-slate-300">Meus Menus</h3>
 
@@ -334,7 +334,7 @@ const MenuManager = ({ projectId, pages }) => {
                     )}
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-2 space-y-1">
+                <div className="max-h-48 flex-1 space-y-1 overflow-y-auto p-2 lg:max-h-none">
                     {loading && <div className="p-4 text-center text-slate-400 text-sm">Carregando...</div>}
 
                     {!loading && menus.length === 0 && (
@@ -358,15 +358,15 @@ const MenuManager = ({ projectId, pages }) => {
             </div>
 
             {/* Main Editor */}
-            <div className="flex-1 flex flex-col bg-white dark:bg-slate-800">
+            <div className="flex min-w-0 flex-1 flex-col bg-white dark:bg-slate-800">
                 {!activeMenu ? (
                     <div className="flex-1 flex items-center justify-center text-slate-400 dark:text-slate-500">
                         Selecione ou crie um menu para editar sua estrutura. (Conteúdo)
                     </div>
                 ) : (
                     <>
-                        <div className="p-6 border-b border-slate-200 dark:border-slate-700 flex items-end gap-4 flex-wrap bg-white dark:bg-slate-800 sticky top-0 z-10">
-                            <div className="flex-1 max-w-md">
+                        <div className="sticky top-0 z-10 flex flex-wrap items-end gap-4 border-b border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800 sm:p-6">
+                            <div className="min-w-0 flex-1 basis-64 max-w-md">
                                 <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">Nome do Menu</label>
                                 <input
                                     type="text"
@@ -375,7 +375,7 @@ const MenuManager = ({ projectId, pages }) => {
                                     className="w-full h-10 px-3 border border-slate-300 dark:border-slate-700 rounded-[5px] focus:ring-2 focus:ring-blue-500 outline-none font-medium bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
                                 />
                             </div>
-                            <div className="flex gap-2 flex-shrink-0">
+                            <div className="flex flex-wrap gap-2 sm:flex-shrink-0">
                                 <button
                                     onClick={() => handleDeleteMenu(activeMenu.id)}
                                     className="h-10 px-5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-[5px] text-sm font-medium flex items-center gap-2 transition-colors border border-transparent hover:border-red-200 dark:hover:border-red-900/50"
@@ -392,9 +392,9 @@ const MenuManager = ({ projectId, pages }) => {
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto p-8 max-w-4xl mx-auto w-full">
+                        <div className="mx-auto w-full max-w-4xl flex-1 p-4 lg:overflow-y-auto sm:p-8">
 
-                            <div className="flex justify-between items-center mb-6">
+                            <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                                 <div>
                                     <h4 className="font-semibold text-slate-800 dark:text-white text-lg flex items-center gap-2">
                                         <List className="w-5 h-5 text-slate-500 dark:text-slate-400" /> Estrutura do Menu
@@ -408,15 +408,15 @@ const MenuManager = ({ projectId, pages }) => {
 
                             <div className="space-y-3">
                                 {(activeMenu.structure || []).length === 0 && (
-                                    <div className="p-12 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-[5px] text-center text-slate-400 dark:text-slate-500 flex flex-col items-center">
+                                    <div className="flex flex-col items-center rounded-[5px] border-2 border-dashed border-slate-200 p-6 text-center text-slate-400 dark:border-slate-700 dark:text-slate-500 sm:p-12">
                                         <LinkIcon className="w-8 h-8 mb-2 opacity-50" />
                                         <p>Este menu ainda não tem links.</p>
                                     </div>
                                 )}
 
                                 {(activeMenu.structure || []).map((item, index) => (
-                                  <div key={item.id} className="bg-slate-50 dark:bg-slate-900/50 rounded-[5px] border border-slate-200 dark:border-slate-700 group hover:border-blue-200 dark:hover:border-blue-900 transition-colors">
-                                    <div className="flex gap-3 items-start p-4">
+                                    <div key={item.id} className="bg-slate-50 dark:bg-slate-900/50 rounded-[5px] border border-slate-200 dark:border-slate-700 group hover:border-blue-200 dark:hover:border-blue-900 transition-colors">
+                                        <div className="flex items-start gap-2 p-3 sm:gap-3 sm:p-4">
                                         <div className="flex flex-col gap-1 pt-2 text-slate-400">
                                             <button
                                                 onClick={() => index > 0 && moveLink(index, -1)}
@@ -519,7 +519,7 @@ const MenuManager = ({ projectId, pages }) => {
                                     </div>
 
                                     {/* Submenu (dropdown de um nível: Produtos > Banana, Maçã, Laranja) */}
-                                    <div className="pl-11 pr-4 pb-4 space-y-2">
+                                        <div className="space-y-2 pb-4 pl-4 pr-3 sm:pl-11 sm:pr-4">
                                         {(item.children || []).map((child, cIdx) => (
                                             <div key={child.id} className="flex gap-2 items-start bg-white dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-600 rounded-[5px] p-3">
                                                 <div className="flex flex-col gap-0.5 pt-1 text-slate-400">
@@ -541,7 +541,7 @@ const MenuManager = ({ projectId, pages }) => {
                                                     </button>
                                                 </div>
 
-                                                <div className="flex-1 min-w-0 grid grid-cols-2 gap-3">
+                                                <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
                                                     <div className="min-w-0">
                                                         <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Rótulo</label>
                                                         <input

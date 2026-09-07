@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Alinhamento visual do painel: navegação lateral, cabeçalho, áreas de conteúdo, configurações, conta e administração usam uma estrutura e estilos coerentes, preservando os workspaces dos editores.
+- A navegação adapta-se a ecrãs pequenos e mantém o acesso a Visão Geral, gestão de conteúdo, Configurações e Sistema.
 - Submissões mostram os rótulos dos campos e opções do formulário, mantendo os valores originais como fallback para campos removidos.
 - Artigos em rascunho aceitam data vazia; a edição preserva datas de publicação antigas e continua a permitir agendamento futuro.
 - Botões de privacidade e termos abrem um diálogo acessível, com estado explícito quando o conteúdo ainda não foi configurado.

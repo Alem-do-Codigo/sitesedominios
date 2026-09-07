@@ -101,7 +101,7 @@ const SystemSettings = ({ onUpdate }) => {
                     </div>
 
                     {/* Tema Section */}
-                    <div className="flex items-center justify-between py-6 border-t border-slate-100 dark:border-slate-700">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-6 border-t border-slate-100 dark:border-slate-700">
                         <div className="flex items-center gap-4">
                             <div className={`p-3 rounded-[5px] ${theme === 'light' ? 'bg-orange-100 text-orange-600' : 'bg-indigo-900 text-indigo-300'}`}>
                                 {theme === 'light' ? <Sun className="w-6 h-6" /> : <Moon className="w-6 h-6" />}
@@ -116,7 +116,7 @@ const SystemSettings = ({ onUpdate }) => {
 
                         <button
                             onClick={toggleTheme}
-                            className={`relative inline-flex h-9 w-16 items-center rounded-full transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${theme === 'dark' ? 'bg-indigo-600' : 'bg-slate-200'}`}
+                            className={`relative inline-flex h-9 w-16 shrink-0 items-center rounded-full transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${theme === 'dark' ? 'bg-indigo-600' : 'bg-slate-200'}`}
                         >
                             <span className="sr-only">Alternar tema</span>
                             <div className={`${theme === 'dark' ? 'translate-x-8 bg-indigo-950' : 'translate-x-1 bg-white'} flex h-7 w-7 transform items-center justify-center rounded-full shadow-md transition-all duration-300 ease-in-out`}>
@@ -163,7 +163,7 @@ const SystemSettings = ({ onUpdate }) => {
                             <button
                                 type="button"
                                 onClick={() => setAutoSave(prev => ({ ...prev, enabled: !prev.enabled }))}
-                                className={`relative inline-flex h-9 w-16 items-center rounded-full transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[#1b98e0] focus:ring-offset-2 ${autoSave.enabled ? 'bg-[#1b98e0]' : 'bg-slate-200 dark:bg-slate-600'}`}
+                                className={`relative inline-flex h-9 w-16 shrink-0 items-center rounded-full transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[#1b98e0] focus:ring-offset-2 ${autoSave.enabled ? 'bg-[#1b98e0]' : 'bg-slate-200 dark:bg-slate-600'}`}
                             >
                                 <span className="sr-only">Ativar auto-save</span>
                                 <div className={`${autoSave.enabled ? 'translate-x-8' : 'translate-x-1'} h-7 w-7 transform rounded-full bg-white shadow-md transition-all duration-300 ease-in-out`} />

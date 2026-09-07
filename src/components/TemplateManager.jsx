@@ -106,44 +106,44 @@ const TemplateManager = ({ projectId, pages }) => {
     // --- Render ---
 
     return (
-        <div className="flex flex-col h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-[5px] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative transition-colors">
+        <div className="relative flex min-h-[32rem] flex-col rounded-[5px] border border-slate-200 bg-white shadow-sm transition-colors dark:border-slate-700 dark:bg-slate-800 lg:h-[calc(100dvh-10rem)] lg:overflow-hidden">
 
             {/* Tabs */}
-            <div className="flex border-b border-slate-200 dark:border-slate-700">
+            <div className="flex shrink-0 overflow-x-auto border-b border-slate-200 dark:border-slate-700">
                 <button
                     onClick={() => setActiveTab('header')}
-                    className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${activeTab === 'header' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-4 text-sm font-medium transition-colors sm:px-6 ${activeTab === 'header' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
                 >
                     <Layout className="w-4 h-4" /> Headers (Cabeçalhos)
                 </button>
                 <button
                     onClick={() => setActiveTab('footer')}
-                    className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${activeTab === 'footer' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-4 text-sm font-medium transition-colors sm:px-6 ${activeTab === 'footer' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
                 >
                     <Layout className="w-4 h-4 rotate-180" /> Footers (Rodapés)
                 </button>
                 <button
                     onClick={() => setActiveTab('single_post')}
-                    className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${activeTab === 'single_post' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-4 text-sm font-medium transition-colors sm:px-6 ${activeTab === 'single_post' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
                 >
                     <FileText className="w-4 h-4" /> Single Post (Artigos)
                 </button>
                 <button
                     onClick={() => setActiveTab('popup')}
-                    className={`px-6 py-4 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${activeTab === 'popup' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-4 text-sm font-medium transition-colors sm:px-6 ${activeTab === 'popup' ? 'border-slate-800 dark:border-slate-200 text-slate-800 dark:text-white' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
                 >
                     <Layout className="w-4 h-4" /> Popups
                 </button>
             </div>
 
             {/* Toolbar */}
-            <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/50">
                 <div className="text-sm text-slate-500 dark:text-slate-400">
                     Gerencie seus modelos de {activeTab === 'header' ? 'cabeçalho' : activeTab === 'footer' ? 'rodapé' : activeTab === 'popup' ? 'popup' : 'post'} e defina onde eles aparecem.
                 </div>
                 <button
                     onClick={() => setIsCreating(true)}
-                    className="px-4 py-2 bg-slate-800 text-white rounded-[5px] text-sm hover:bg-slate-900 transition-colors flex items-center gap-2"
+                    className="panel-button panel-button-primary"
                 >
                     <Plus className="w-4 h-4" /> Novo {activeTab === 'header' ? 'Header' : activeTab === 'footer' ? 'Footer' : activeTab === 'popup' ? 'Popup' : 'Modelo de Post'}
                 </button>
@@ -151,25 +151,25 @@ const TemplateManager = ({ projectId, pages }) => {
 
             {/* Creation Bar */}
             {isCreating && (
-                <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border-b border-blue-100 dark:border-blue-900/30 flex items-center gap-4 animate-in slide-in-from-top-2">
+                <div className="flex flex-col items-stretch gap-3 border-b border-blue-100 bg-blue-50 p-4 dark:border-blue-900/30 dark:bg-blue-900/20 sm:flex-row sm:items-center animate-in slide-in-from-top-2">
                     <input
                         autoFocus
                         type="text"
                         value={newTemplateName}
                         onChange={e => setNewTemplateName(e.target.value)}
                         placeholder={`Nome do ${activeTab}...`}
-                        className="flex-1 px-4 py-2 rounded-[5px] border border-blue-200 dark:border-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+                        className="panel-input min-w-0 flex-1"
                         onKeyDown={e => e.key === 'Enter' && handleCreateTemplate()}
                     />
-                    <div className="flex gap-2">
-                        <button onClick={handleCreateTemplate} className="px-4 py-2 bg-[#1b98e0] text-white rounded-[5px] text-sm font-medium hover:bg-[#1683c2]">Criar</button>
-                        <button onClick={() => setIsCreating(false)} className="px-4 py-2 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-[5px] text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700">Cancelar</button>
+                    <div className="flex flex-wrap gap-2">
+                        <button onClick={handleCreateTemplate} className="panel-button panel-button-primary">Criar</button>
+                        <button onClick={() => setIsCreating(false)} className="panel-button panel-button-secondary">Cancelar</button>
                     </div>
                 </div>
             )}
 
             {/* List */}
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="flex-1 p-4 lg:overflow-y-auto sm:p-6">
                 {loading ? (
                     <div className="text-center py-12 text-slate-400 dark:text-slate-500">Carregando modelos...</div>
                 ) : templates.length === 0 ? (
@@ -177,7 +177,7 @@ const TemplateManager = ({ projectId, pages }) => {
                         Nenhum modelo de {activeTab} encontrado. Crie um para começar.
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 sm:gap-6">
                         {templates.map(template => (
                             <div key={template.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-[5px] p-5 hover:shadow-md transition-shadow group relative">
                                 <div className="flex justify-between items-start mb-4">

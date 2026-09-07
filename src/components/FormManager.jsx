@@ -88,7 +88,7 @@ const FormManager = ({ projectId }) => {
 
     return (
         <div className="max-w-6xl">
-            <div className="flex justify-between items-center mb-8">
+            <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                     <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Meus Formulários</h2>
                     <p className="text-slate-500 dark:text-slate-400 mt-1">Gerencie seus formulários de captura e pesquisas.</p>
@@ -96,7 +96,7 @@ const FormManager = ({ projectId }) => {
                 <button
                     onClick={handleCreateForm}
                     disabled={creating}
-                    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-[5px] shadow-sm flex items-center gap-2 transition-all disabled:opacity-70"
+                    className="panel-button panel-button-primary"
                 >
                     {creating ? <LoadingSpinner size="sm" /> : <Plus className="w-5 h-5" />}
                     Criar Formulário
@@ -108,30 +108,30 @@ const FormManager = ({ projectId }) => {
                     <LoadingSpinner />
                 </div>
             ) : forms.length === 0 ? (
-                <div className="text-center py-20 bg-white dark:bg-slate-800 rounded-[5px] shadow-sm border border-slate-200 dark:border-slate-700 border-dashed">
-                    <div className="bg-purple-50 dark:bg-slate-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <FileText className="w-8 h-8 text-purple-600 dark:text-purple-400" />
+                <div className="panel-card border-dashed px-4 py-16 text-center sm:py-20">
+                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-sky-50 dark:bg-slate-700">
+                        <FileText className="h-8 w-8 text-[#1b98e0] dark:text-sky-400" />
                     </div>
                     <h3 className="text-lg font-semibold text-slate-800 dark:text-white mb-2">Nenhum formulário criado</h3>
                     <p className="text-slate-500 dark:text-slate-400 mb-6">Comece criando seu primeiro formulário personalizado.</p>
                     <button
                         onClick={handleCreateForm}
-                        className="text-purple-600 dark:text-purple-400 font-medium hover:underline"
+                        className="font-medium text-[#1b98e0] hover:underline dark:text-sky-400"
                     >
                         Criar agora
                     </button>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 sm:gap-6">
                     {forms.map(form => (
                         <div
                             key={form.id}
                             onClick={() => navigate(`/forms/builder/${form.id}`, { state: { projectId } })}
-                            className="bg-white dark:bg-slate-800 rounded-[5px] shadow-sm border border-slate-200 dark:border-slate-700 p-6 cursor-pointer hover:shadow-md hover:border-purple-300 dark:hover:border-purple-500 transition-all group relative"
+                            className="panel-card group relative cursor-pointer p-5 transition-all hover:border-[#1b98e0] hover:shadow-md sm:p-6"
                         >
                             <div className="flex justify-between items-start mb-4">
-                                <div className="p-3 bg-purple-50 dark:bg-slate-700 rounded-[5px] group-hover:bg-purple-100 dark:group-hover:bg-slate-600 transition-colors">
-                                    <FileText className="w-6 h-6 text-purple-600 dark:text-purple-400" />
+                                <div className="rounded-[5px] bg-sky-50 p-3 transition-colors group-hover:bg-sky-100 dark:bg-slate-700 dark:group-hover:bg-slate-600">
+                                    <FileText className="h-6 w-6 text-[#1b98e0] dark:text-sky-400" />
                                 </div>
                                 <div className="flex gap-2" onClick={e => e.stopPropagation()}>
                                     <button
@@ -171,11 +171,11 @@ const FormManager = ({ projectId }) => {
             {/* Delete Confirmation Modal */}
             {deleteModal.show && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-slate-800 rounded-[5px] shadow-2xl w-full max-w-sm p-6 relative animate-in zoom-in-95 duration-200">
+                    <div className="relative w-full max-w-sm rounded-[5px] bg-white p-5 shadow-2xl dark:bg-slate-800 sm:p-6 animate-in zoom-in-95 duration-200">
                         <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">Excluir Formulário?</h3>
                         <p className="text-slate-500 dark:text-slate-400 mb-6">Esta ação não pode ser desfeita. Todos os dados e respostas serão perdidos.</p>
 
-                        <div className="flex justify-end gap-3">
+                        <div className="flex flex-wrap justify-end gap-3">
                             <button
                                 onClick={() => setDeleteModal({ show: false, formId: null })}
                                 className="px-4 py-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 rounded-[5px] font-medium transition-colors"
