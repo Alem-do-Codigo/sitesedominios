@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, FolderOpen, RefreshCw, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import AdminUsersPanel from '../components/AdminUsersPanel';
-import UserMenu from '../components/UserMenu';
+import PanelLayout from '../components/PanelLayout';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { adminProjectRows } from '../utils/adminProjectRows';
@@ -17,7 +17,7 @@ const hostingLabels = {
 };
 
 export default function AdminDashboard() {
-    const { user, signOut } = useAuth();
+    const { user } = useAuth();
     const navigate = useNavigate();
     const [profiles, setProfiles] = useState([]);
     const [projects, setProjects] = useState([]);
@@ -101,38 +101,28 @@ export default function AdminDashboard() {
         }
     };
 
-    const logout = async () => {
-        await signOut();
-        navigate('/login');
-    };
-
     return (
-        <main className="min-h-screen bg-slate-50 p-4 text-slate-900 transition-colors dark:bg-slate-900 dark:text-white sm:p-6 md:p-10">
+        <PanelLayout>
             <div className="mx-auto grid max-w-7xl gap-6">
-                <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-4">
-                        <img src="/blokix_logo_transparente_preto.png" alt="Blokix" className="h-10 w-auto object-contain dark:hidden" />
-                        <img src="/blokix_logo_transparente_branco.png" alt="Blokix" className="hidden h-10 w-auto object-contain dark:block" />
-                        <div>
-                            <h1 className="text-2xl font-bold">Administração</h1>
-                            <p className="text-sm text-slate-500 dark:text-slate-400">Clientes, projetos e alojamento</p>
-                        </div>
+                <header className="panel-page-header">
+                    <div>
+                        <h1 className="panel-title">Administração</h1>
+                        <p className="panel-subtitle mt-1">Clientes, projetos e alojamento</p>
                     </div>
-                    <div className="flex items-center justify-between gap-3 sm:justify-end">
-                        <a href="#utilizadores" className="rounded-[5px] border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
+                    <div className="flex flex-wrap gap-3">
+                        <a href="#utilizadores" className="panel-button panel-button-secondary">
                             Utilizadores
                         </a>
-                        <a href="#novo-cliente" className="rounded-[5px] bg-[#1b98e0] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#1683c2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                        <a href="#novo-cliente" className="panel-button panel-button-primary">
                             Novo cliente
                         </a>
-                        <UserMenu user={user} hideAccountLink roleLabelOverride="Administrador" onLogout={logout} />
                     </div>
                 </header>
 
                 {message && <p role="status" className="rounded-[5px] border border-blue-200 bg-blue-50 p-3 text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">{message}</p>}
                 {error && <p role="alert" className="rounded-[5px] border border-red-200 bg-red-50 p-3 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
 
-                <section id="novo-cliente" className="rounded-[5px] border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+                <section id="novo-cliente" className="panel-card scroll-mt-20 p-5">
                     <div className="mb-4">
                         <h2 className="text-lg font-semibold">Convidar novo cliente</h2>
                         <p className="text-sm text-slate-500 dark:text-slate-400">O convite cria o primeiro projeto com acesso de cliente.</p>
@@ -140,17 +130,17 @@ export default function AdminDashboard() {
                     <form onSubmit={invite} className="grid gap-4 md:grid-cols-4 md:items-end">
                         <label className="grid gap-1 text-sm font-medium" htmlFor="invite-email">
                             Email
-                            <input id="invite-email" required type="email" value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} className="rounded-[5px] border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+                            <input id="invite-email" required type="email" value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} className="panel-input font-normal" />
                         </label>
                         <label className="grid gap-1 text-sm font-medium" htmlFor="invite-name">
                             Nome completo
-                            <input id="invite-name" required value={form.fullName} onChange={event => setForm({ ...form, fullName: event.target.value })} className="rounded-[5px] border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+                            <input id="invite-name" required value={form.fullName} onChange={event => setForm({ ...form, fullName: event.target.value })} className="panel-input font-normal" />
                         </label>
                         <label className="grid gap-1 text-sm font-medium" htmlFor="invite-site-title">
                             Título do site
-                            <input id="invite-site-title" required value={form.siteTitle} onChange={event => setForm({ ...form, siteTitle: event.target.value })} className="rounded-[5px] border border-slate-300 bg-white px-3 py-2.5 font-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+                            <input id="invite-site-title" required value={form.siteTitle} onChange={event => setForm({ ...form, siteTitle: event.target.value })} className="panel-input font-normal" />
                         </label>
-                        <button type="submit" disabled={busy} className="rounded-[5px] bg-blue-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+                        <button type="submit" disabled={busy} className="panel-button panel-button-primary justify-center">
                             {busy ? 'A processar…' : 'Enviar convite'}
                         </button>
                     </form>
@@ -163,7 +153,7 @@ export default function AdminDashboard() {
                     onProfileUpdated={updated => setProfiles(current => current.map(profile => profile.id === updated.id ? updated : profile))}
                 />
 
-                <section className="overflow-hidden rounded-[5px] border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+                <section className="panel-card overflow-hidden">
                     <div className="flex flex-col gap-4 border-b border-slate-200 p-5 dark:border-slate-700 lg:flex-row lg:items-end lg:justify-between">
                         <div>
                             <h2 className="text-lg font-semibold">Clientes e projetos</h2>
@@ -174,12 +164,12 @@ export default function AdminDashboard() {
                                 Pesquisar
                                 <span className="relative">
                                     <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                                    <input id="project-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Cliente, projeto ou domínio" className="w-full rounded-[5px] border border-slate-300 bg-white py-2 pl-9 pr-3 font-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+                                    <input id="project-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Cliente, projeto ou domínio" className="panel-input w-full pl-9 font-normal" />
                                 </span>
                             </label>
                             <label className="grid gap-1 text-sm font-medium" htmlFor="hosting-status">
                                 Alojamento
-                                <select id="hosting-status" value={hostingStatus} onChange={event => setHostingStatus(event.target.value)} className="rounded-[5px] border border-slate-300 bg-white px-3 py-2 font-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                                <select id="hosting-status" value={hostingStatus} onChange={event => setHostingStatus(event.target.value)} className="panel-input font-normal">
                                     <option value="all">Todos</option>
                                     <option value="active">Ativo</option>
                                     <option value="pending_dns">DNS pendente</option>
@@ -230,8 +220,8 @@ export default function AdminDashboard() {
                                             </td>
                                             <td className="px-5 py-4">
                                                 <div className="flex max-w-xs gap-2">
-                                                    <input aria-label={`Domínio de ${project.title}`} value={domain} onChange={event => setDomains(current => ({ ...current, [project.id]: event.target.value }))} placeholder="exemplo.pt" className="min-w-0 flex-1 rounded-[5px] border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
-                                                    <button type="button" disabled={busy || !domain.trim()} onClick={() => saveDomain(project.id, domain)} className="rounded-[5px] border border-slate-300 px-3 py-2 font-medium transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:hover:bg-slate-700">
+                                                    <input aria-label={`Domínio de ${project.title}`} value={domain} onChange={event => setDomains(current => ({ ...current, [project.id]: event.target.value }))} placeholder="exemplo.pt" className="panel-input min-w-0 flex-1" />
+                                                    <button type="button" disabled={busy || !domain.trim()} onClick={() => saveDomain(project.id, domain)} className="panel-button panel-button-secondary">
                                                         Guardar
                                                     </button>
                                                 </div>
@@ -243,7 +233,7 @@ export default function AdminDashboard() {
                                                             <ExternalLink aria-hidden="true" className="h-4 w-4" />
                                                         </a>
                                                     )}
-                                                    <button type="button" onClick={() => navigate(`/project/${project.id}`)} className="inline-flex items-center gap-2 rounded-[5px] bg-slate-900 px-3 py-2 font-medium text-white transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
+                                                    <button type="button" onClick={() => navigate(`/project/${project.id}`)} className="panel-button panel-button-primary whitespace-nowrap">
                                                         <FolderOpen aria-hidden="true" className="h-4 w-4" />
                                                         Abrir projeto
                                                     </button>
@@ -257,6 +247,6 @@ export default function AdminDashboard() {
                     </div>
                 </section>
             </div>
-        </main>
+        </PanelLayout>
     );
 }

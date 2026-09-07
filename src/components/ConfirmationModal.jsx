@@ -16,12 +16,14 @@ const ConfirmationModal = ({
     showInput = false,
     initialInputValue = '',
     inputPlaceholder = '',
-    inputLabel = ''
+    inputLabel = '',
+    errorMessage = ''
 }) => {
     const inputId = useId();
     const [inputValue, setInputValue] = useState('');
 
     const handleConfirm = () => {
+        if (isLoading || (showInput && !inputValue.trim())) return;
         if (showInput) {
             onConfirm(inputValue);
         } else {
@@ -51,7 +53,7 @@ const ConfirmationModal = ({
         <Dialog.Root open={isOpen} onOpenChange={(open) => !open && !isLoading && onClose()}>
             <Dialog.Portal>
                 <Dialog.Overlay className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] animate-in fade-in duration-200" />
-                <Dialog.Content onOpenAutoFocus={() => showInput && setInputValue(initialInputValue || '')} className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-slate-800 rounded-[5px] shadow-2xl w-full max-w-md overflow-hidden z-[70] animate-in zoom-in-95 duration-200 p-0 border border-slate-100 dark:border-slate-700">
+                <Dialog.Content onOpenAutoFocus={() => showInput && setInputValue(initialInputValue || '')} className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-slate-800 rounded-[5px] shadow-2xl w-[calc(100vw-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto z-[70] animate-in zoom-in-95 duration-200 p-0 border border-slate-100 dark:border-slate-700">
 
                     <div className="p-6">
                         <div className="flex items-start gap-4">
@@ -76,6 +78,7 @@ const ConfirmationModal = ({
                                             id={inputId}
                                             type="text"
                                             value={inputValue}
+                                            disabled={isLoading}
                                             onChange={(e) => setInputValue(e.target.value)}
                                             placeholder={inputPlaceholder}
                                             className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-[5px] focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
@@ -86,6 +89,7 @@ const ConfirmationModal = ({
                                         />
                                     </div>
                                 )}
+                                {errorMessage && <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-300">{errorMessage}</p>}
                             </div>
                         </div>
                     </div>

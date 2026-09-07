@@ -223,28 +223,28 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
     };
 
     return (
-        <div className="flex flex-col h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-[5px] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative transition-colors">
+        <div className="relative flex min-h-[32rem] flex-col rounded-[5px] border border-slate-200 bg-white shadow-sm transition-colors dark:border-slate-700 dark:bg-slate-800 lg:h-[calc(100dvh-10rem)] lg:overflow-hidden">
 
             {/* Toolbar */}
-            <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
-                <div className="flex items-center gap-4">
-                    <div className="flex bg-slate-200 dark:bg-slate-700 p-1 rounded-[5px]">
+            <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/50 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+                    <div className="flex overflow-x-auto rounded-[5px] bg-slate-200 p-1 dark:bg-slate-700">
                         <button
                             onClick={() => setView('posts')}
-                            className={`px-4 py-1.5 rounded-[5px] text-sm font-medium transition-all ${view === 'posts' ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
+                            className={`shrink-0 whitespace-nowrap rounded-[5px] px-4 py-1.5 text-sm font-medium transition-all ${view === 'posts' ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
                         >
                             <FileText className="w-4 h-4 inline mr-2" /> Posts
                         </button>
                         <button
                             onClick={() => setView('categories')}
-                            className={`px-4 py-1.5 rounded-[5px] text-sm font-medium transition-all ${view === 'categories' ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
+                            className={`shrink-0 whitespace-nowrap rounded-[5px] px-4 py-1.5 text-sm font-medium transition-all ${view === 'categories' ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
                         >
                             <Tag className="w-4 h-4 inline mr-2" /> Categorias
                         </button>
                     </div>
 
                     {view === 'posts' && (
-                        <div className="relative w-64">
+                    <div className="relative w-full min-w-0 sm:w-64">
                             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                             <input
                                 type="text"
@@ -259,14 +259,14 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
 
                 <button
                     onClick={view === 'posts' ? handleCreateClick : handleCreateCategory}
-                    className="px-4 py-2 bg-slate-800 text-white rounded-[5px] text-sm hover:bg-slate-900 transition-colors flex items-center gap-2"
+                    className="panel-button panel-button-primary self-start sm:self-auto"
                 >
                     <Plus className="w-4 h-4" /> {view === 'posts' ? 'Novo Post' : 'Nova Categoria'}
                 </button>
             </div>
 
             {/* CONTENT */}
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="flex-1 p-4 lg:overflow-y-auto sm:p-6">
                 {view === 'posts' ? (
                     loading ? (
                         <div className="text-center py-12 text-slate-400 dark:text-slate-500">Carregando posts...</div>
@@ -277,8 +277,8 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                     ) : (
                         <div className="grid grid-cols-1 gap-4">
                             {filteredPosts.map(post => (
-                                <div key={post.id} className="flex items-center justify-between bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-[5px] p-4 hover:shadow-md transition-shadow group">
-                                    <div className="flex items-center gap-4">
+                            <div key={post.id} className="group flex flex-col gap-4 rounded-[5px] border border-slate-200 bg-white p-4 transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex min-w-0 items-center gap-4">
                                         <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-[5px] flex-shrink-0 flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700">
                                             {post.thumbnail_url ? (
                                                 <div className="h-10 w-16 rounded-[5px] bg-slate-100 dark:bg-slate-800 overflow-hidden flex-shrink-0">
@@ -288,9 +288,9 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                                                 <ImageIcon className="w-6 h-6 text-slate-300 dark:text-slate-600" />
                                             )}
                                         </div>
-                                        <div>
-                                            <div className="flex items-center gap-2 mb-1">
-                                                <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-lg">{post.title}</h3>
+                                    <div className="min-w-0">
+                                        <div className="mb-1 flex flex-wrap items-center gap-2">
+                                            <h3 className="min-w-0 break-words text-lg font-semibold text-slate-800 dark:text-slate-200">{post.title}</h3>
                                                 {post.categories && (
                                                     <span
                                                         className="text-[10px] items-center px-1.5 py-0.5 rounded-[5px] uppercase font-bold tracking-wider"
@@ -300,7 +300,7 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                                                     </span>
                                                 )}
                                             </div>
-                                            <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                                                 {(() => {
                                                     const badge = getPostBadge(post);
                                                     return (
@@ -314,7 +314,7 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                                             </div>
                                         </div>
                                     </div>
-                                    <div className="flex gap-2">
+                                <div className="flex gap-2 self-end sm:self-auto">
                                         <button onClick={() => handleEditClick(post)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-[5px] transition-colors cursor-pointer" title="Editar"><Edit2 className="w-4 h-4" /></button>
                                         <button onClick={() => handleDeleteClick(post)} className="p-2 text-red-600 hover:bg-red-50 rounded-[5px] transition-colors cursor-pointer" title="Excluir"><Trash2 className="w-4 h-4" /></button>
                                     </div>
@@ -333,12 +333,12 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {categories.map(cat => (
-                                <div key={cat.id} className="flex items-center justify-between p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-[5px]">
-                                    <div className="flex items-center gap-3">
+                            <div key={cat.id} className="flex min-w-0 items-center justify-between gap-3 rounded-[5px] border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+                                <div className="flex min-w-0 items-center gap-3">
                                         <div className="w-4 h-4 rounded-full" style={{ backgroundColor: cat.color }} />
-                                        <div>
-                                            <h4 className="font-semibold text-slate-800 dark:text-slate-200">{cat.name}</h4>
-                                            <code className="text-xs text-slate-400 dark:text-slate-500">{cat.slug}</code>
+                                    <div className="min-w-0">
+                                        <h4 className="truncate font-semibold text-slate-800 dark:text-slate-200">{cat.name}</h4>
+                                        <code className="block truncate text-xs text-slate-400 dark:text-slate-500">{cat.slug}</code>
                                         </div>
                                     </div>
                                     <div className="flex gap-1">
@@ -355,13 +355,13 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
             {/* POST EDIT MODAL */}
             {isEditing && (
                 <div className="absolute inset-0 z-50 bg-slate-900/30 backdrop-blur-sm flex justify-end">
-                    <div className="w-full max-w-2xl bg-white dark:bg-slate-800 h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 border-l border-slate-200 dark:border-slate-700">
+                <div className="flex h-full w-full max-w-[calc(100vw-1rem)] flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800 sm:max-w-2xl animate-in slide-in-from-right duration-300">
                         <form onSubmit={handleSavePost} className="flex flex-col h-full">
-                            <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
+                        <div className="flex items-center justify-between gap-4 border-b border-slate-100 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/50 sm:p-6">
                                 <h2 className="text-xl font-bold text-slate-800 dark:text-white">{currentPost.id ? 'Editar Post' : 'Novo Post'}</h2>
                                 <button type="button" onClick={() => setIsEditing(false)} className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">Fechar</button>
                             </div>
-                            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                        <div className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Título do Post</label>
                                     <input
@@ -375,7 +375,7 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                                         placeholder="Digite o título..."
                                     />
                                 </div>
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div>
                                         <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Slug (URL)</label>
                                         <input type="text" required value={currentPost.slug} onChange={e => setCurrentPost({ ...currentPost, slug: e.target.value })} className="w-full px-4 py-2 rounded-[5px] border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/50 text-slate-600 dark:text-slate-400" />
@@ -423,10 +423,10 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Imagem de Destaque</label>
-                                    <div className="flex gap-2">
+                                    <div className="flex flex-col gap-2 sm:flex-row">
                                         <input
                                             type="text" readOnly value={currentPost.thumbnail_url || ''}
-                                            className="flex-1 px-4 py-2 rounded-[5px] border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/50 text-slate-500 dark:text-slate-400" placeholder="Selecione uma imagem..."
+                                            className="min-w-0 flex-1 px-4 py-2 rounded-[5px] border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/50 text-slate-500 dark:text-slate-400" placeholder="Selecione uma imagem..."
                                         />
                                         <button
                                             type="button"
@@ -454,7 +454,7 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                                     <textarea rows={12} value={typeof currentPost.content === 'string' ? currentPost.content : JSON.stringify(currentPost.content, null, 2)} onChange={e => setCurrentPost({ ...currentPost, content: e.target.value })} className="w-full px-4 py-2 rounded-[5px] border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-mono text-sm" />
                                 </div>
                             </div>
-                            <div className="p-6 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 flex justify-end gap-3">
+                            <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/50 sm:p-6">
                                 <button type="button" onClick={() => setIsEditing(false)} className="px-6 py-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-[5px] font-medium">Cancelar</button>
                                 <button type="submit" className="px-6 py-2 bg-[#1b98e0] text-white hover:bg-[#1683c2] rounded-[5px] font-medium shadow-sm">Salvar Post</button>
                             </div>
@@ -465,8 +465,8 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
 
             {/* CATEGORY EDIT MODAL */}
             {isEditingCategory && (
-                <div className="absolute inset-0 z-50 bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="w-full max-w-md bg-white dark:bg-slate-800 rounded-[5px] shadow-2xl animate-in zoom-in-95 duration-200 border border-slate-200 dark:border-slate-700">
+                <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-3 backdrop-blur-sm sm:p-4">
+                    <div className="max-h-full w-full max-w-md overflow-y-auto rounded-[5px] border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800 animate-in zoom-in-95 duration-200">
                         <form onSubmit={handleSaveCategory}>
                             <div className="p-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50 rounded-t-xl">
                                 <h3 className="font-bold text-slate-800 dark:text-white">{currentCategory.id ? 'Editar Categoria' : 'Nova Categoria'}</h3>
@@ -497,7 +497,7 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                                     </div>
                                 </div>
                             </div>
-                            <div className="p-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 rounded-b-xl flex justify-end gap-2">
+                            <div className="flex flex-wrap justify-end gap-2 rounded-b-[5px] border-t border-slate-100 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/50">
                                 <button type="button" onClick={() => setIsEditingCategory(false)} className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-[5px]">Cancelar</button>
                                 <button type="submit" className="px-4 py-2 bg-[#1b98e0] text-white rounded-[5px] hover:bg-[#1683c2]">Salvar</button>
                             </div>

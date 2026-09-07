@@ -6,6 +6,7 @@ export default function ProjectSettings() {
     const { projectId } = useParams();
     const [form, setForm] = useState({ title: '', description: '' });
     const [hosting, setHosting] = useState(null);
+    const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState('');
 
@@ -29,25 +30,31 @@ export default function ProjectSettings() {
 
     const save = async event => {
         event.preventDefault();
+        setSaving(true);
         setError('');
         setSaved(false);
-        const { error: updateError } = await api
-            .from('projects')
-            .update({ title: form.title, description: form.description })
-            .eq('id', projectId);
-        if (updateError) return setError(updateError.message);
-        setSaved(true);
+        try {
+            const { error: updateError } = await api
+                .from('projects')
+                .update({ title: form.title, description: form.description })
+                .eq('id', projectId);
+            if (updateError) throw updateError;
+            setSaved(true);
+        } catch (cause) {
+            setError(cause.message);
+        } finally {
+            setSaving(false);
+        }
     };
 
-    return <main className="max-w-3xl mx-auto p-6">
-        <h1 className="text-2xl font-bold mb-6">Definições do projeto</h1>
-        <form onSubmit={save} className="grid gap-4 bg-white p-6 rounded-lg border">
-            <label>Título<input required className="block w-full border rounded p-2" value={form.title} onChange={event => setForm({ ...form, title: event.target.value })}/></label>
-            <label>Descrição<textarea className="block w-full border rounded p-2" value={form.description || ''} onChange={event => setForm({ ...form, description: event.target.value })}/></label>
-            <button className="bg-blue-600 text-white rounded px-4 py-2 w-fit">Guardar</button>
-            {saved && <p role="status">Guardado.</p>}
-            {error && <p role="alert" className="text-red-700">{error}</p>}
+    return <section className="max-w-3xl grid gap-6">
+        <form onSubmit={save} className="panel-card p-6 grid gap-5">
+            <label className="grid gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">Título<input required className="panel-input" value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></label>
+            <label className="grid gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">Descrição<textarea rows="4" className="panel-input resize-y" value={form.description || ''} onChange={event => setForm({ ...form, description: event.target.value })} /></label>
+            <button disabled={saving} className="panel-button panel-button-primary w-fit disabled:opacity-50 disabled:cursor-not-allowed">{saving ? 'A guardar…' : 'Guardar'}</button>
+            {saved && <p role="status" className="text-sm text-green-700 dark:text-green-400">Guardado.</p>}
+            {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
         </form>
-        {hosting && <section className="mt-6 p-6 rounded-lg border"><h2 className="font-semibold">Hosting</h2><p className="mt-2">{hosting.status} · {hosting.domain || hosting.pages_url || 'Domínio pendente'}</p></section>}
-    </main>;
+        {hosting && <section className="panel-card p-6"><h2 className="font-semibold text-slate-900 dark:text-white">Hosting</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{hosting.status} · {hosting.domain || hosting.pages_url || 'Domínio pendente'}</p></section>}
+    </section>;
 }
