@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cabeçalhos e rodapés selecionados são incluídos na publicação, incluindo logótipos de texto; referências circulares são rejeitadas.
 - Publicação respeita o SEO guardado, as diretivas de indexação e a exclusão do sitemap, com escape dos metadados HTML.
 - Migração do runtime para Cloudflare Pages e Supabase.
 - Publicação estática idempotente, agendada e com rollback.

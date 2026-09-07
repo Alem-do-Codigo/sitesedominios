@@ -34,6 +34,7 @@ export function generateSiteFiles(snapshot, options = {}) {
     forms: publishedForms,
     posts: visiblePosts,
     menus,
+    templates: snapshot.templates || [],
     submitFormUrl: options.submitFormUrl,
     baseUrl,
   };

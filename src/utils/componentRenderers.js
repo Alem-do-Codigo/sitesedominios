@@ -605,6 +605,8 @@ export const renderComponentHtml = (section, context = {}) => {
         if (!template) {
             return `<!-- Template ${templateId} not found -->`;
         }
+        const templatePath = context.templatePath || [];
+        if (templatePath.includes(String(template.id))) throw new Error('Circular template reference');
 
         let templateContent = template.content;
         if (typeof templateContent === 'string') {
@@ -616,7 +618,7 @@ export const renderComponentHtml = (section, context = {}) => {
         }
 
         const sections = Array.isArray(templateContent) ? templateContent : (templateContent?.sections || []);
-        return sections.map(s => renderComponentHtml(s, context)).join('');
+        return sections.map(s => renderComponentHtml(s, { ...context, templatePath: [...templatePath, String(template.id)] })).join('');
     }
 
     if (type === 'top_bar') {
@@ -763,7 +765,9 @@ export const renderComponentHtml = (section, context = {}) => {
         const logoHideOnDesktop = !!style.hideOnDesktopLogoUrl;
         const logoHideOnMobile = !!style.hideOnMobileLogoUrl;
         const logoVisClass = [logoHideOnDesktop ? 'hide-on-desktop' : '', logoHideOnMobile ? 'hide-on-mobile' : ''].filter(Boolean).join(' ');
-        const logoHtml = hideLogo ? '' : (data.logoUrl
+        const logoHtml = hideLogo ? '' : (data.logoType === 'text'
+            ? `<span style="font-size: ${style.logoTextSize || '24px'}; font-weight: ${style.logoTextWeight || '700'}; font-family: ${getFontFamily(style.logoTextFont)}; color: ${style.logoTextColor || textColor};">${String(data.logoText || 'LOGO').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>`
+            : data.logoUrl
             ? `<img src="${normalizeImageUrl(data.logoUrl)}" ${getImageSeoAttributes(data.logoUrl, context.mediaMetadata, 'Logo')} style="height: ${style.logoMaxHeight || (40 * (style.logoScale || 1))}px; object-fit: contain; transition: height 0.2s ease;" />`
             : `<div style="font-size: 20px; font-weight: 800; color: ${textColor};">LOGO</div>`);
 

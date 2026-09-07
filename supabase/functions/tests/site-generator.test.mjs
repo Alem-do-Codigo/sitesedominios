@@ -183,3 +183,28 @@ test('escapes titles and metadata instead of interpreting them as markup', () =>
   assert.match(html, /<title>&lt;\/title&gt;&lt;script&gt;/);
   assert.doesNotMatch(html, /<script>alert\("demo"\)<\/script>|" onload="alert/);
 });
+
+test('publishes selected header and footer templates with their menu', () => {
+  const html = textFile(generateSiteFiles(snapshot({
+    menus: [{ id: 'navigation', structure: [{ label: 'Contacto de teste', url: '/demo#contacto' }] }],
+    templates: [
+      { id: 'header', type: 'header', content: JSON.stringify({ sections: [{ id: 'nav', type: 'navbar', data: { logoType: 'text', logoText: 'CLARA DEMO', menuId: 'navigation' }, style: {} }] }) },
+      { id: 'footer', type: 'footer', content: [{ id: 'legal', type: 'rich_text', data: { content: '<p>Identificação da demonstração</p>' }, style: {} }] },
+    ],
+    pages: [{ title: 'Demo', slug: 'home', content: { sections: [
+      { id: 'h', type: 'header_group', data: { templateId: 'header' }, style: {} },
+      { id: 'f', type: 'footer_group', data: { templateId: 'footer' }, style: {} },
+    ] } }],
+  })), 'index.html');
+  assert.ok(html.includes('CLARA DEMO'), 'selected header must appear');
+  assert.ok(html.includes('Contacto de teste'), 'selected menu must appear');
+  assert.ok(html.includes('Identificação da demonstração'), 'selected footer must appear');
+});
+
+test('rejects circular template references before publishing', () => {
+  const group = { id: 'reference', type: 'header_group', data: { templateId: 'header' }, style: {} };
+  assert.throws(() => generateSiteFiles(snapshot({
+    templates: [{ id: 'header', type: 'header', content: [group] }],
+    pages: [{ title: 'Home', slug: 'home', content: [group] }],
+  })), /Circular template reference/);
+});
