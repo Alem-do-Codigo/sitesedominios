@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Artigos em rascunho aceitam data vazia; a edição preserva datas de publicação antigas e continua a permitir agendamento futuro.
 - Botões de privacidade e termos abrem um diálogo acessível, com estado explícito quando o conteúdo ainda não foi configurado.
 - Cabeçalhos e rodapés selecionados são incluídos na publicação, incluindo logótipos de texto; referências circulares são rejeitadas.
 - Publicação respeita o SEO guardado, as diretivas de indexação e a exclusão do sitemap, com escape dos metadados HTML.

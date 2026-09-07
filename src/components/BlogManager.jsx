@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../lib/api';
+import { buildBlogPostPayload } from '../utils/blogPayload';
 import { normalizeImageUrl } from '../utils/urlUtils';
 import { Plus, Trash2, Edit2, FileText, Search, ExternalLink, Image as ImageIcon, Tag, FolderOpen, Upload } from 'lucide-react';
 import ConfirmationModal from './ConfirmationModal';
@@ -115,19 +116,9 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
 
     const handleSavePost = async (e) => {
         e.preventDefault();
-        const postData = { ...currentPost, project_id: projectId };
-        if (postData.published_at) postData.published_at = new Date(postData.published_at).toISOString();
-
-        // Sanitize category_id
-        if (!postData.category_id || postData.category_id === '') {
-            postData.category_id = null;
-        }
-
-        if (!postData.slug) {
-            postData.slug = postData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
-        }
 
         try {
+            const postData = buildBlogPostPayload(currentPost, projectId);
             const catObj = categories.find(c => c.id === postData.category_id) || null;
             if (postData.id) {
                 const { categories: _, ...cleanData } = postData;
@@ -412,7 +403,6 @@ const BlogManager = ({ projectId, openMediaPicker }) => {
                                             type="datetime-local"
                                             value={currentPost.published_at ? toLocalDatetimeValue(new Date(currentPost.published_at)) : ''}
                                             onChange={e => setCurrentPost({ ...currentPost, published_at: e.target.value })}
-                                            min={toLocalDatetimeValue(new Date())}
                                             className="w-full px-4 py-2 rounded-[5px] border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
                                         />
                                         <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Preenchida automaticamente ao publicar. Uma data futura agenda o post; normalmente fica online até dois minutos depois da hora escolhida.</p>
