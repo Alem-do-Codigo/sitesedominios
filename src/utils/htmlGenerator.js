@@ -647,26 +647,24 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
             terms: { title: 'Termos de Uso', content: context.termsOfUseContent || '' },
             cookies: { title: 'Política de Cookies', content: context.cookiePolicyContent || '' },
         };
-        const hasAnyContent = Object.values(docs).some(d => d.content.trim());
-        if (!hasAnyContent) return '';
-
         const escAttr = (s) => String(s || '').replace(/"/g, '&quot;');
         const sourcesHtml = Object.entries(docs).map(([key, d]) => `
             <div data-legal-source="${key}" data-legal-title="${escAttr(d.title)}">${resolveFontTokens(d.content, context.primaryFont, context.secondaryFont) || '<p>Conteúdo não configurado.</p>'}</div>
         `).join('');
 
         return `
-        <div id="blx-legal-modal" style="display:none; position:fixed; inset:0; z-index:99999; align-items:center; justify-content:center; background:rgba(0,0,0,0.6); padding:16px;">
+        <dialog id="blx-legal-modal" aria-labelledby="blx-legal-title" style="border:0; background:transparent; padding:16px; width:100%; max-width:592px; max-height:100vh;">
             <style>
+                #blx-legal-modal::backdrop { background:rgba(0,0,0,0.6); }
                 #blx-legal-body a { color: ${legalLinkColor}; }
                 ${getRichTextContentCss('#blx-legal-body')}
             </style>
             <div style="background:#fff; border-radius:15px; max-width:560px; width:100%; max-height:80vh; overflow-y:auto; overflow-x:hidden; padding:24px; position:relative; box-sizing:border-box;">
-                <button id="blx-legal-close" type="button" style="position:absolute; top:12px; right:12px; background:none; border:none; cursor:pointer; font-size:20px; line-height:1; color:#94a3b8;">&times;</button>
+                <button id="blx-legal-close" type="button" aria-label="Fechar" style="position:absolute; top:12px; right:12px; background:none; border:none; cursor:pointer; font-size:20px; line-height:1; color:#94a3b8;">&times;</button>
                 <h3 id="blx-legal-title" style="font-size:18px; font-weight:700; color:#1e293b; margin:0 0 16px;"></h3>
                 <div id="blx-legal-body" style="font-size:14px; color:#475569; line-height:1.6; word-break:break-word; overflow-wrap:break-word;"></div>
             </div>
-        </div>
+        </dialog>
         <div style="display:none;">${sourcesHtml}</div>
         <script>
             window.blxOpenLegal = function(doc) {
@@ -677,15 +675,15 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
                 if (!modal || !bodyEl) return;
                 if (titleEl) titleEl.textContent = src ? (src.getAttribute('data-legal-title') || '') : '';
                 bodyEl.innerHTML = src ? src.innerHTML : '<p>Conteúdo não configurado.</p>';
-                modal.style.display = 'flex';
+                if (!modal.open) modal.showModal();
                 if (typeof lucide !== 'undefined') lucide.createIcons();
             };
             (function() {
                 var modal = document.getElementById('blx-legal-modal');
                 var closeBtn = document.getElementById('blx-legal-close');
                 if (!modal) return;
-                if (closeBtn) closeBtn.addEventListener('click', function() { modal.style.display = 'none'; });
-                modal.addEventListener('click', function(e) { if (e.target === modal) modal.style.display = 'none'; });
+                if (closeBtn) closeBtn.addEventListener('click', function() { modal.close(); });
+                modal.addEventListener('click', function(e) { if (e.target === modal) modal.close(); });
             })();
         </script>
         `;
