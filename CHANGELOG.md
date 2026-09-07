@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Submissões mostram os rótulos dos campos e opções do formulário, mantendo os valores originais como fallback para campos removidos.
 - Artigos em rascunho aceitam data vazia; a edição preserva datas de publicação antigas e continua a permitir agendamento futuro.
 - Botões de privacidade e termos abrem um diálogo acessível, com estado explícito quando o conteúdo ainda não foi configurado.
 - Cabeçalhos e rodapés selecionados são incluídos na publicação, incluindo logótipos de texto; referências circulares são rejeitadas.
