@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clientes podem configurar o primeiro domínio do seu projeto e verificar a ligação em Configurações, com instruções de nameservers, estados legíveis e erros do serviço. O backend valida propriedade e associações de zonas, serializa a operação com a publicação e mantém trocas de domínio sob controlo administrativo.
 - Registo público de clientes em `/register`, com confirmação de email, criação automática do perfil, atribuição do papel de cliente e primeiro projeto `O meu site`; preserva os convites administrativos e não duplica projetos existentes.
 - Alinhamento visual do painel: navegação lateral, cabeçalho, áreas de conteúdo, configurações, conta e administração usam uma estrutura e estilos coerentes, preservando os workspaces dos editores.
 - A navegação adapta-se a ecrãs pequenos e mantém o acesso a Visão Geral, gestão de conteúdo, Configurações e Sistema.

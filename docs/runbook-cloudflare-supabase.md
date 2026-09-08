@@ -34,11 +34,42 @@ Cada site recebe um projecto Pages **Direct Upload**, criado pelas Edge Function
 
 ## 4. Activar um domínio
 
-1. Um administrador chama `configure-domain` para o projecto e domínio correctos.
-2. Confirmar o estado `pending_dns` e copiar os nameservers devolvidos.
-3. O titular altera manualmente os nameservers no registrador.
-4. Aguardar propagação e repetir a configuração/verificação até o estado ser `active`.
+1. O cliente abre **Configurações → Domínio próprio**, introduz o domínio principal (por exemplo `minhaempresa.pt`) e carrega em **Configurar domínio**. O administrador também pode usar a administração existente.
+2. Confirmar o estado `DNS pendente` e copiar os nameservers devolvidos. A configuração inclui o domínio principal e `www`.
+3. Antes da mudança, confirmar que os registos DNS existentes, incluindo MX/TXT do email, estão preservados na zona Cloudflare. O titular altera manualmente os nameservers no registrador.
+4. Aguardar propagação e carregar em **Verificar ligação** até o estado ser `Ativo`. Publicar novamente o site para atualizar os endereços gerados com o domínio ativo.
 5. Se ficar `error`, corrigir permissões/token ou conflito do domínio e repetir; não alterar DNS automaticamente.
+
+O cliente só pode configurar projetos próprios. A substituição de um domínio existente e a associação de zonas Cloudflare que ainda não estão ligadas ao seu projeto exigem suporte. Antes de uma substituição administrativa, resolver os bindings apex/www antigos no Pages e preservar o DNS necessário; o endpoint não os remove automaticamente. Se uma falha ocorrer entre criar a zona e guardar o seu `zone_id`, o suporte deve validar a associação antes da recuperação. Um projeto ocupado por publicação/configuração devolve um erro para tentar novamente, sem iniciar outra operação.
+
+### Validar a configuração pelo cliente
+
+Os testes `supabase/functions/tests/configure-domain.test.mjs` cobrem propriedade do projeto, metadados falsificados, domínios inválidos, zonas reservadas, troca de domínio, duplicados, bloqueios e recuperação de falhas. Executar `npm test`, `npm run typecheck:edge` e `npm run build`; o lint dos ficheiros alterados deve passar e o lint global deve respeitar o baseline do CI.
+
+Para testar o painel sem serviços reais, iniciar o Vite num terminal PowerShell dedicado, usando apenas valores fictícios:
+
+```powershell
+$env:VITE_SUPABASE_URL = 'http://127.0.0.1:54321'
+$env:VITE_SUPABASE_PUBLISHABLE_KEY = 'test-public-key'
+node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Noutro terminal, na raiz do projeto:
+
+```powershell
+New-Item -ItemType Directory -Force output/playwright | Out-Null
+npx --yes --package @playwright/cli playwright-cli -s=domain-test open http://127.0.0.1:5174/login
+npx --yes --package @playwright/cli playwright-cli -s=domain-test run-code --filename tests/configure-domain.browser.mjs
+npx --yes --package @playwright/cli playwright-cli -s=domain-test close
+```
+
+O teste simula Auth, dados e configuração, verifica pendente/ativo/erro e o estado em Publicação, e guarda capturas a 390, 768 e 1440 px em `output/playwright`. Não incluir as capturas nem os logs temporários de `.playwright-cli` nos commits. No final, parar o Vite e fechar o terminal com as variáveis fictícias.
+
+Validação em 2026-09-08: testes automáticos, build, TypeScript e cenário de navegador passaram; os ficheiros alterados passaram o lint. O lint global mantém dívida existente dentro do baseline do CI. A ativação com DNS real e a emissão do certificado continuam por validar num domínio de teste autorizado; os testes simulados não comprovam esses passos.
+
+### Disponibilizar ou retirar esta funcionalidade
+
+Publicar a Edge Function atualizada antes do painel que expõe a configuração ao cliente, pelos workflows existentes e após autorização. Esta funcionalidade não exige migrations. Para retirar o acesso, reverter a interface e repor a restrição administrativa na função; isso não remove domínios, zonas ou registos já criados. A remoção desses recursos é uma operação separada, com validação e autorização do titular.
 
 ## 5. Rollback
 
