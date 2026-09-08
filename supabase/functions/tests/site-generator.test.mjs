@@ -208,3 +208,39 @@ test('rejects circular template references before publishing', () => {
     pages: [{ title: 'Home', slug: 'home', content: [group] }],
   })), /Circular template reference/);
 });
+
+test('publishes normalized project settings on pages and scheduled posts with tracking enabled by default', () => {
+  const files = generateSiteFiles(snapshot({
+    project: {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      title: 'Site',
+      site_settings: {
+        favicon: '550e8400-e29b-41d4-a716-446655440000/favicon.ico',
+        primaryFont: 'Lora',
+        privacyPolicyContent: '<p>Privacidade publicada</p>',
+        ga4MeasurementId: 'G-ABC1234567',
+      },
+    },
+    posts: [{ title: 'Agendado', slug: 'agendado', status: 'scheduled', published_at: '2026-01-01T00:00:00Z', content: [] }],
+    media: [{ project_id: '550e8400-e29b-41d4-a716-446655440000', file_path: '550e8400-e29b-41d4-a716-446655440000/favicon.ico', url: 'https://storage.example/favicon.ico', mime_type: 'image/x-icon' }],
+    pages: [{ title: 'Home', slug: 'home', content: [] }],
+  }), { now: new Date('2026-06-01T00:00:00Z') });
+
+  for (const path of ['index.html', 'agendado.html']) {
+    const html = textFile(files, path);
+    assert.match(html, /<link rel="icon" type="image\/x-icon" href="\/550e8400-e29b-41d4-a716-446655440000\/favicon\.ico">/);
+    assert.match(html, /Privacidade publicada/);
+    assert.match(html, /fonts\.googleapis\.com[^\n]*Lora/);
+    assert.match(html, /blx-cookie-banner/);
+  }
+});
+
+test('marks preview files as tracking-disabled without embedding provider tags', () => {
+  const html = textFile(generateSiteFiles(snapshot({
+    project: { id: '550e8400-e29b-41d4-a716-446655440000', title: 'Site', site_settings: { ga4MeasurementId: 'G-ABC1234567' } },
+    pages: [{ title: 'Home', slug: 'home', content: [] }],
+  }), { trackingEnabled: false }), 'index.html');
+
+  assert.match(html, /"trackingEnabled":false/);
+  assert.doesNotMatch(html, /<script[^>]+src=["'][^"']*googletagmanager/i);
+});

@@ -3,8 +3,11 @@ import { CloudflareClient } from './cloudflare.js';
 import { createPublicationDatabase } from './database.js';
 import { hashFiles, preparePublicationFiles } from './publish-core.js';
 import { generateSiteFiles } from '../../../src/utils/siteGenerator.js';
+import { sanitizeLegalSettings } from '../../../src/utils/legalSanitizer.js';
+import { validateProjectSettings } from '../../../src/utils/projectSettings.js';
 import { EdgeError } from './errors.js';
 import { blake3 } from 'npm:hash-wasm@4.12.0';
+import sanitizeHtml from 'npm:sanitize-html@2.17.7';
 
 export function publicationDependencies(ctx, { system = false } = {}) {
   const cloudflare = new CloudflareClient({
@@ -21,7 +24,11 @@ export function publicationDependencies(ctx, { system = false } = {}) {
       return db.saveHosting({ ...hosting, project_id: projectId, pages_url: pagesUrl, status: hosting.status || 'pending_dns', last_error: null });
     },
     generate: async (snapshot) => {
-      const generated = generateSiteFiles(snapshot, {
+      const settings = validateProjectSettings(snapshot.project.site_settings ?? {}, { projectId: snapshot.project.id, media: snapshot.media || [] });
+      const generated = generateSiteFiles({
+        ...snapshot,
+        project: { ...snapshot.project, site_settings: sanitizeLegalSettings(settings, sanitizeHtml) },
+      }, {
         submitFormUrl: `${Deno.env.get('SUPABASE_URL')}/functions/v1/submit-form`,
         assetsBase: '',
       });
