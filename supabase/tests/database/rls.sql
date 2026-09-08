@@ -2,13 +2,27 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(34);
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
 values
-  ('00000000-0000-0000-0000-000000000001', 'owner-a@example.test'),
-  ('00000000-0000-0000-0000-000000000002', 'owner-b@example.test'),
-  ('00000000-0000-0000-0000-000000000003', 'admin@example.test');
+  ('00000000-0000-0000-0000-000000000001', 'owner-a@example.test', '{}', '{}'),
+  ('00000000-0000-0000-0000-000000000002', 'owner-b@example.test', '{}', '{}'),
+  ('00000000-0000-0000-0000-000000000003', 'admin@example.test', '{}', '{"role":"admin"}'),
+  ('00000000-0000-0000-0000-000000000004', 'self-signup@example.test', '{"role":"admin"}', '{}'),
+  ('00000000-0000-0000-0000-000000000005', 'protected@example.test', '{}', '{"role":"protected"}');
+
+select is(
+  (select raw_app_meta_data ->> 'role' from auth.users where id = '00000000-0000-0000-0000-000000000004'),
+  'client',
+  'user-controlled metadata cannot promote a new account and the server assigns client'
+);
+
+select results_eq(
+  $$select raw_app_meta_data ->> 'role' from auth.users where id in ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000005') order by id$$,
+  array['admin'::text, 'protected'::text],
+  'explicit server-controlled roles are preserved'
+);
 
 insert into public.projects (id, user_id, title)
 values

@@ -39,7 +39,8 @@ const App = () => {
       <LanguageProvider>
       <ThemeProvider>
           <Routes>
-          <Route path="/login" element={<Login />} />
+          <Route path="/login" element={<Login key="login" />} />
+          <Route path="/register" element={<Login key="register" register />} />
           <Route path="/update-password" element={<UpdatePassword />} />
           {/* Protected Routes */}
           <Route element={<PrivateRoute />}>

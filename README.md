@@ -22,6 +22,20 @@ O painel usa uma navegação lateral de 256 px e um cabeçalho de 56 px. Em ecr�
 
 A criação e a confirmação de remoção de páginas usam diálogos. Fontes primária/secundária, oito cores persistentes por projecto, definições avançadas e notificações persistentes não fazem parte deste alinhamento: requerem uma decisão sobre dados e persistência antes de serem implementadas.
 
+## Registo de clientes
+
+O login inclui uma ligação para `/register`. O cliente indica nome, email e palavra-passe e confirma o email antes de entrar. A conta começa sem projetos associados. No Supabase local, o registo por email está ativo e a confirmação é obrigatória; consulte o email de teste no Mailpit do ambiente local. Para produção, aplique primeiro a migration de atribuição do papel de cliente e configure Auth/SMTP e os redirects conforme o [runbook](docs/runbook-cloudflare-supabase.md). Alterar `config.toml` não ativa o registo no projeto alojado.
+
+Para validar: criar uma conta de teste, confirmar o email, entrar no painel sem projetos e confirmar que a conta aparece como cliente na administração. Verificar também palavras-passe diferentes, email já registado, limite de tentativas e link de confirmação expirado.
+
+O teste de navegador `tests/signup-session.browser.mjs` simula Auth e uma confirmação com atraso de 5,5 s, verificando o acesso ao dashboard mesmo após o timeout inicial. Executar com o Vite em `http://127.0.0.1:5173` e `VITE_SUPABASE_URL=http://127.0.0.1:54321`, usando uma publishable key fictícia (não requer Supabase ativo):
+
+```powershell
+npx --yes --package @playwright/cli playwright-cli -s=signup-test open http://127.0.0.1:5173/register
+npx --yes --package @playwright/cli playwright-cli -s=signup-test run-code --filename tests/signup-session.browser.mjs
+npx --yes --package @playwright/cli playwright-cli -s=signup-test close
+```
+
 ## Verificação
 
 ```powershell

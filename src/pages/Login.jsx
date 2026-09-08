@@ -1,26 +1,31 @@
 import React, { useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { Eye, EyeOff } from 'lucide-react';
 import BuilderIllustration from '../components/BuilderIllustration';
 
-const Login = () => {
+const Login = ({ register = false }) => {
     const { t } = useTranslation();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [error, setError] = useState('');
+    const [fullName, setFullName] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [registered, setRegistered] = useState(false);
+    const [error, setError] = useState(() => {
+        const callback = new URLSearchParams(window.location.hash.slice(1));
+        return callback.has('error') || callback.has('error_code') ? t('register.errorConfirmation') : '';
+    });
     const [loading, setLoading] = useState(false);
     const [showRecover, setShowRecover] = useState(false);
     const [recoverEmail, setRecoverEmail] = useState('');
     const [recoverStatus, setRecoverStatus] = useState({ loading: false, error: '', success: '' });
     const [showPassword, setShowPassword] = useState(false);
-    const { signIn, user } = useAuth();
-    const navigate = useNavigate();
+    const { signIn, signUp, user } = useAuth();
 
     React.useEffect(() => {
-        document.title = t('login.pageTitle');
-    }, [t]);
+        document.title = t(register ? 'register.pageTitle' : 'login.pageTitle');
+    }, [t, register]);
 
     if (user) {
         if (user.role === 'admin' || user.access_level === 'admin') {
@@ -76,6 +81,34 @@ const Login = () => {
                 msg = t('login.errorInvalidCredentials');
             }
             setError(msg);
+            setLoading(false);
+        }
+    };
+
+    const handleRegister = async (event) => {
+        event.preventDefault();
+        if (loading) return;
+        setLoading(true);
+        setError('');
+        try {
+            const { error: signupError } = await signUp({ fullName, email, password, confirmPassword });
+            // A resposta mantém-se neutra mesmo quando a conta já existe.
+            if (signupError && signupError.code !== 'user_already_exists' && signupError.code !== 'email_exists') throw signupError;
+            setPassword('');
+            setConfirmPassword('');
+            setRegistered(true);
+        } catch (cause) {
+            const errorKeys = {
+                signup_disabled: 'register.errorDisabled',
+                email_provider_disabled: 'register.errorDisabled',
+                over_email_send_rate_limit: 'register.errorRateLimit',
+                over_request_rate_limit: 'register.errorRateLimit',
+                weak_password: 'register.errorPassword',
+                email_address_invalid: 'register.errorEmail',
+            };
+            const validationErrors = ['register.errorName', 'register.errorEmail', 'register.errorPassword', 'register.errorPasswordMismatch'];
+            setError(t(validationErrors.includes(cause.message) ? cause.message : errorKeys[cause.code] || 'register.errorGeneric'));
+        } finally {
             setLoading(false);
         }
     };
@@ -136,22 +169,27 @@ const Login = () => {
                         <>
                             <img src="/blokix_logo_transparente_preto.png" alt="Blokix" className="h-9 w-auto object-contain mb-8" />
 
-                            <h2 className="text-2xl font-bold text-slate-800 mb-1">{t('login.title')}</h2>
-                            <p className="text-slate-500 text-sm mb-8">{t('login.subtitle')}</p>
+                            <h2 className="text-2xl font-bold text-slate-800 mb-1">{t(register ? 'register.title' : 'login.title')}</h2>
+                            <p className="text-slate-500 text-sm mb-8">{t(register ? 'register.subtitle' : 'login.subtitle')}</p>
 
                             {error && (
-                                <div className="bg-red-50 text-red-600 p-3 rounded-[5px] text-sm mb-6 border border-red-100">
+                                <div role="alert" className="bg-red-50 text-red-600 p-3 rounded-[5px] text-sm mb-6 border border-red-100">
                                     {error}
                                 </div>
                             )}
 
-                            <form onSubmit={handleSubmit} className="space-y-4">
+                            {registered ? <p role="status" className="bg-green-50 text-green-700 p-3 rounded-[5px] text-sm border border-green-100">{t('register.success')}</p> : <form onSubmit={register ? handleRegister : handleSubmit} className="space-y-4">
+                                {register && <div>
+                                    <label htmlFor="register-name" className="block text-sm font-medium text-slate-700 mb-1">{t('register.nameLabel')}</label>
+                                    <input id="register-name" name="name" autoComplete="name" required maxLength={200} value={fullName} onChange={event => setFullName(event.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-[5px] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1b98e0]" />
+                                </div>}
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">{t('login.emailLabel')}</label>
+                                    <label htmlFor="login-email" className="block text-sm font-medium text-slate-700 mb-1">{t('login.emailLabel')}</label>
                                     <input
                                         type="email"
                                         name="email"
                                         id="login-email"
+                                        autoComplete="email"
                                         placeholder={t('login.emailPlaceholder')}
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
@@ -161,12 +199,15 @@ const Login = () => {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">{t('login.passwordLabel')}</label>
+                                    <label htmlFor="login-password" className="block text-sm font-medium text-slate-700 mb-1">{t('login.passwordLabel')}</label>
                                     <div className="relative">
                                         <input
                                             type={showPassword ? "text" : "password"}
                                             name="password"
                                             id="login-password"
+                                            autoComplete={register ? 'new-password' : 'current-password'}
+                                            minLength={register ? 8 : undefined}
+                                            aria-describedby={register ? 'password-hint' : undefined}
                                             placeholder={t('login.passwordPlaceholder')}
                                             value={password}
                                             onChange={(e) => setPassword(e.target.value)}
@@ -176,7 +217,9 @@ const Login = () => {
                                         <button
                                             type="button"
                                             onClick={() => setShowPassword(!showPassword)}
-                                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 focus:outline-none"
+                                            aria-label={t(showPassword ? 'register.hidePassword' : 'register.showPassword')}
+                                            aria-pressed={showPassword}
+                                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1b98e0]"
                                         >
                                             {showPassword ? (
                                                 <EyeOff className="h-5 w-5" />
@@ -185,9 +228,15 @@ const Login = () => {
                                             )}
                                         </button>
                                     </div>
+                                    {register && <p id="password-hint" className="mt-1 text-xs text-slate-500">{t('register.passwordHint')}</p>}
                                 </div>
 
-                                <div className="flex justify-end items-center">
+                                {register && <div>
+                                    <label htmlFor="register-confirm-password" className="block text-sm font-medium text-slate-700 mb-1">{t('register.confirmPasswordLabel')}</label>
+                                    <input id="register-confirm-password" name="confirm-password" type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-[5px] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1b98e0]" />
+                                </div>}
+
+                                {!register && <div className="flex justify-end items-center">
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -198,16 +247,19 @@ const Login = () => {
                                     >
                                         {t('login.forgotPassword')}
                                     </button>
-                                </div>
+                                </div>}
 
                                 <button
                                     type="submit"
                                     disabled={loading}
                                     className="w-full bg-[#1b98e0] hover:bg-[#1683c2] text-white font-semibold py-2.5 rounded-[5px] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-[#1b98e0]/25"
                                 >
-                                    {loading ? t('login.submitting') : t('login.submit')}
+                                    {t(register ? (loading ? 'register.submitting' : 'register.submit') : (loading ? 'login.submitting' : 'login.submit'))}
                                 </button>
-                            </form>
+                            </form>}
+                            <Link to={register ? '/login' : '/register'} className="mt-5 text-center text-sm font-medium text-[#126392] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1b98e0]">
+                                {t(register ? 'register.backToLogin' : 'register.link')}
+                            </Link>
                         </>
                     )}
                 </div>
