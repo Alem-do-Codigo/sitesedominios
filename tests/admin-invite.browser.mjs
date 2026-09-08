@@ -1,0 +1,80 @@
+async page => {
+    const origin = await page.evaluate(() => location.origin);
+    const user = { id: '11111111-1111-4111-8111-111111111111', email: 'admin@example.test', app_metadata: { role: 'admin' }, aud: 'authenticated' };
+    const check = (condition, message) => { if (!condition) throw new Error(message); };
+    let invitations = 0;
+    let createdProject = null;
+    let requestStarted;
+    let completeInvitation;
+    const started = new Promise(resolve => { requestStarted = resolve; });
+    const response = new Promise(resolve => { completeInvitation = resolve; });
+    await page.route('**/auth/v1/user', route => route.fulfill({ json: user }));
+    await page.route('**/rest/v1/**', route => {
+        const table = route.request().url().split('?')[0].split('/').at(-1);
+        const single = route.request().headers().accept?.includes('vnd.pgrst.object');
+        const profile = { id: user.id, full_name: 'Admin Teste', email: user.email, language_preference: 'pt-PT' };
+        return route.fulfill({ json: table === 'profiles' ? (single ? profile : [profile]) : table === 'projects' && createdProject ? [createdProject] : [] });
+    });
+    await page.route('**/functions/v1/admin-users', route => route.fulfill({ json: { users: [], pagination: { total: 0 } } }));
+    await page.route('**/functions/v1/admin-invite', async route => {
+        invitations++;
+        check(JSON.stringify(route.request().postDataJSON()) === JSON.stringify({ email: 'cliente@example.test', fullName: 'Cliente Teste', siteTitle: 'Site de teste' }), 'O popup alterou os dados enviados ao convite');
+        if (invitations === 1) return route.fulfill({ status: 409, json: { error: { message: 'Convite de teste recusado.' } } });
+        requestStarted();
+        await response;
+        createdProject = { id: '22222222-2222-4222-8222-222222222222', user_id: user.id, title: 'Site de teste' };
+        return route.fulfill({ json: { success: true } });
+    });
+    await page.evaluate(user => {
+        localStorage.clear();
+        localStorage.setItem('language', 'pt-PT');
+        const encode = value => btoa(JSON.stringify(value)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+        const expires_at = Math.floor(Date.now() / 1000) + 3600;
+        const access_token = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ sub: user.id, role: 'authenticated', exp: expires_at }) + '.test';
+        localStorage.setItem('sb-127-auth-token', JSON.stringify({ access_token, refresh_token: 'fake-test-refresh', expires_at, expires_in: 3600, token_type: 'bearer', user }));
+    }, user);
+    await page.goto(`${origin}/admin`);
+    await page.getByRole('heading', { name: 'Clientes e projetos', exact: true }).waitFor();
+    check(!(await page.getByLabel('Email', { exact: true }).isVisible()), 'O formulário de convite continua a ocupar a página');
+    const trigger = page.getByRole('button', { name: 'Novo cliente', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Convidar novo cliente', exact: true });
+    await trigger.click();
+    await dialog.waitFor();
+    const email = dialog.getByLabel('Email', { exact: true });
+    check(await email.evaluate(element => element === document.activeElement), 'O foco inicial não está no email');
+    await email.fill('cliente@example.test');
+    await dialog.getByLabel('Nome completo', { exact: true }).fill('Cliente Teste');
+    await dialog.getByLabel('Título do site', { exact: true }).fill('Site de teste');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    check(await trigger.evaluate(element => element === document.activeElement), 'O foco não voltou a Novo cliente');
+    await trigger.click();
+    check(await email.inputValue() === 'cliente@example.test', 'Fechar o popup perdeu o rascunho');
+    for (const width of [390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 794 });
+        const bounds = await dialog.boundingBox();
+        check(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width && bounds.y + bounds.height <= 794, `Popup fora do ecrã a ${width}px`);
+        await page.screenshot({ path: `output/playwright/admin-invite-${width}.png` });
+    }
+    await dialog.getByRole('button', { name: 'Enviar convite', exact: true }).click();
+    await dialog.getByRole('alert').filter({ hasText: 'Convite de teste recusado.' }).waitFor();
+    check(await email.inputValue() === 'cliente@example.test', 'O erro apagou o email');
+    await dialog.getByRole('button', { name: 'Enviar convite', exact: true }).click();
+    await started;
+    check(await email.isDisabled(), 'O formulário permite edição durante o envio');
+    check(await dialog.getByRole('button', { name: 'Cancelar', exact: true }).isDisabled(), 'O envio pode ser interrompido pelo botão Cancelar');
+    await page.keyboard.press('Escape');
+    check(await dialog.isVisible(), 'Escape fechou o popup durante o envio');
+    completeInvitation();
+    await dialog.waitFor({ state: 'hidden' });
+    await page.getByRole('status').filter({ hasText: 'Convite enviado e projeto criado.' }).waitFor();
+    check(invitations === 2, 'O convite foi enviado mais de uma vez por tentativa');
+    await page.getByText('Site de teste', { exact: true }).waitFor();
+    check(await trigger.evaluate(element => element === document.activeElement), 'O foco não voltou ao botão após sucesso');
+    await trigger.click();
+    check(await email.inputValue() === '', 'O convite seguinte mantém dados já enviados');
+    await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await page.screenshot({ path: 'output/playwright/admin-invite-closed.png' });
+    return 'PASS: convite em popup, foco, Escape, rascunho, erro, envio pendente, sucesso e 390/768/1440px (API simulada; nenhum convite real).';
+}
