@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, FolderOpen, RefreshCw, Search } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ExternalLink, FolderOpen, RefreshCw, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import AdminUsersPanel from '../components/AdminUsersPanel';
 import PanelLayout from '../components/PanelLayout';
@@ -23,6 +23,8 @@ export default function AdminDashboard() {
     const [projects, setProjects] = useState([]);
     const [hosting, setHosting] = useState([]);
     const [form, setForm] = useState({ email: '', fullName: '', siteTitle: '' });
+    const inviteDialog = useRef(null);
+    const [inviteError, setInviteError] = useState('');
     const [domains, setDomains] = useState({});
     const [query, setQuery] = useState('');
     const [hostingStatus, setHostingStatus] = useState('all');
@@ -66,7 +68,9 @@ export default function AdminDashboard() {
 
     const invite = async event => {
         event.preventDefault();
+        if (busy) return;
         setBusy(true);
+        setInviteError('');
         setError('');
         setMessage('');
         try {
@@ -74,8 +78,9 @@ export default function AdminDashboard() {
             setMessage('Convite enviado e projeto criado.');
             setForm({ email: '', fullName: '', siteTitle: '' });
             await load();
+            inviteDialog.current?.close();
         } catch (cause) {
-            setError(cause.message);
+            setInviteError(cause.message || 'Não foi possível enviar o convite.');
         } finally {
             setBusy(false);
         }
@@ -113,21 +118,34 @@ export default function AdminDashboard() {
                         <a href="#utilizadores" className="panel-button panel-button-secondary">
                             Utilizadores
                         </a>
-                        <a href="#novo-cliente" className="panel-button panel-button-primary">
+                        <button type="button" onClick={() => {
+                            setInviteError('');
+                            inviteDialog.current.showModal();
+                            inviteDialog.current.querySelector('input').focus();
+                        }} className="panel-button panel-button-primary">
                             Novo cliente
-                        </a>
+                        </button>
                     </div>
                 </header>
 
                 {message && <p role="status" className="rounded-[5px] border border-blue-200 bg-blue-50 p-3 text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">{message}</p>}
                 {error && <p role="alert" className="rounded-[5px] border border-red-200 bg-red-50 p-3 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
 
-                <section id="novo-cliente" className="panel-card scroll-mt-20 p-5">
-                    <div className="mb-4">
-                        <h2 className="text-lg font-semibold">Convidar novo cliente</h2>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">O convite cria o primeiro projeto com acesso de cliente.</p>
+                <dialog ref={inviteDialog} aria-labelledby="invite-title" aria-describedby="invite-description"
+                    onCancel={event => { if (busy) event.preventDefault(); }}
+                    className="panel-card m-auto w-[calc(100vw-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 text-slate-800 shadow-2xl backdrop:bg-slate-950/60 dark:text-slate-100">
+                    <div className="mb-5 flex items-start justify-between gap-3">
+                        <div>
+                            <h2 id="invite-title" className="text-lg font-semibold">Convidar novo cliente</h2>
+                            <p id="invite-description" className="mt-1 text-sm text-slate-500 dark:text-slate-400">O convite cria o primeiro projeto com acesso de cliente.</p>
+                        </div>
+                        <button type="button" disabled={busy} onClick={() => inviteDialog.current.close()} aria-label="Fechar convite" className="panel-icon-button shrink-0">
+                            <X size={20} aria-hidden="true" />
+                        </button>
                     </div>
-                    <form onSubmit={invite} className="grid gap-4 md:grid-cols-4 md:items-end">
+                    {inviteError && <p role="alert" className="mb-4 rounded-[5px] border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{inviteError}</p>}
+                    <form onSubmit={invite}>
+                        <fieldset disabled={busy} className="grid min-w-0 gap-4">
                         <label className="grid gap-1 text-sm font-medium" htmlFor="invite-email">
                             Email
                             <input id="invite-email" required type="email" value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} className="panel-input font-normal" />
@@ -140,11 +158,15 @@ export default function AdminDashboard() {
                             Título do site
                             <input id="invite-site-title" required value={form.siteTitle} onChange={event => setForm({ ...form, siteTitle: event.target.value })} className="panel-input font-normal" />
                         </label>
-                        <button type="submit" disabled={busy} className="panel-button panel-button-primary justify-center">
-                            {busy ? 'A processar…' : 'Enviar convite'}
-                        </button>
+                        <div className="mt-2 flex flex-wrap justify-end gap-3">
+                            <button type="button" onClick={() => inviteDialog.current.close()} className="panel-button panel-button-secondary">Cancelar</button>
+                            <button type="submit" className="panel-button panel-button-primary">
+                                {busy ? 'A processar…' : 'Enviar convite'}
+                            </button>
+                        </div>
+                        </fieldset>
                     </form>
-                </section>
+                </dialog>
 
                 <AdminUsersPanel
                     profiles={profiles}

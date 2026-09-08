@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- O cabeçalho do projeto inclui «Ver site» em todas as secções, abrindo a versão publicada num novo separador e escolhendo o domínio ativo ou o endereço provisório.
+- O convite de novos clientes passa para um diálogo aberto pelo botão «Novo cliente», libertando espaço na Administração e preservando o rascunho e os erros de envio.
+- O telefone do WhatsApp apresenta o prefixo internacional `+`, usa teclado telefónico e remove a formatação colada, preservando apenas os dígitos no valor guardado e no link.
 - Recuperação das definições globais por projeto: fontes, oito cores, favicon, WhatsApp e documentos legais, com referências permanentes de media e deteção de gravações concorrentes.
 - Consentimento por categoria para GA4 e Meta Pixel: aceitar, rejeitar, personalizar e revogar; carregamento apenas após autorização, validade de 180 dias e ausência de rastreio no painel/pré-visualizações.
 - Publicação aplica as configurações a páginas e artigos, incluindo agendamento; valida os dados e sanitiza os documentos legais antes de gerar o site.

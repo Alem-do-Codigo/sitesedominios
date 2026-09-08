@@ -5,7 +5,7 @@ import { Bell, FolderOpen, Menu, ShieldCheck, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import UserMenu from './UserMenu';
 
-export default function PanelLayout({ children, navigation, footerNavigation, navigationLabel = 'Navegação principal' }) {
+export default function PanelLayout({ children, navigation, footerNavigation, headerActions, navigationLabel = 'Navegação principal' }) {
     const { user, signOut } = useAuth();
     const navigate = useNavigate();
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -63,6 +63,7 @@ export default function PanelLayout({ children, navigation, footerNavigation, na
                     </Dialog.Portal>
                 </Dialog.Root>
                 <div className="flex min-w-0 items-center gap-2">
+                    {headerActions}
                     <span className="p-2 text-slate-500 dark:text-slate-400" role="img" aria-label="Notificações indisponíveis" title="Notificações indisponíveis"><Bell size={20} aria-hidden="true" /></span>
                     <UserMenu user={user} roleLabelOverride={isAdmin ? 'Administrador' : undefined} onLogout={async () => { await signOut(); navigate('/login'); }} />
                 </div>

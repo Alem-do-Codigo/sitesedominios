@@ -20,7 +20,15 @@ O frontend usa `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`. O bucket p
 
 O painel usa uma navegação lateral de 256 px e um cabeçalho de 56 px. Em ecrãs pequenos, a navegação é recolhível. A Visão Geral, as áreas de conteúdo, Configurações e Sistema reutilizam os managers e o menu de utilizador existentes; o painel de clientes/administração e a conta seguem a mesma linguagem visual. Os editores de páginas, secções e formulários mantêm o seu próprio workspace, para não reduzir a área de trabalho do canvas.
 
+No cabeçalho do projeto, **Ver site** abre o site publicado num novo separador e permanece disponível em todas as secções do painel. Usa o domínio próprio quando está ativo e o endereço provisório nos restantes casos; só aparece quando existe uma publicação concluída e um endereço disponível. O cenário `tests/project-view-site.browser.mjs` valida o acesso, os estados de publicação e os tamanhos de ecrã com API simulada, através de `playwright-cli run-code --filename`.
+
+Na Administração, **Novo cliente** abre o convite num diálogo com email, nome completo e título do site. Fechar preserva o rascunho; durante o envio, os campos e o fecho ficam bloqueados. Os erros aparecem no diálogo e, após sucesso, este fecha e a lista de projetos é atualizada.
+
+O cenário `tests/admin-invite.browser.mjs` valida este fluxo com API simulada, sem enviar emails. Execute-o via `playwright-cli run-code --filename`, com o Vite e os valores fictícios descritos no [runbook de testes de navegador](docs/runbook-cloudflare-supabase.md).
+
 A criação e a confirmação de remoção de páginas usam diálogos. Em **Configurações**, cada projeto tem fontes primária/secundária, oito cores de atalho, favicon, WhatsApp flutuante, documentos legais e consentimento de cookies para GA4 e Meta Pixel. Guardar não publica: é necessário republicar para atualizar o site. As fontes aplicam-se aos elementos que usam Primary/Secondary; as cores são atalhos e não recolorem conteúdo já configurado.
+
+O telefone do WhatsApp apresenta `+` antes do indicativo internacional e aceita números colados com ou sem formatação. O indicativo tem de ser introduzido pelo utilizador; não é limitado a Portugal nem corrigido automaticamente. O valor guardado e o link usam apenas dígitos.
 
 Os documentos de privacidade, cookies e termos são preenchidos pelo responsável do site. As integrações permanecem bloqueadas até o visitante autorizar a categoria respetiva: estatística para GA4, marketing para Meta. O visitante pode rejeitar os opcionais ou rever a escolha no botão permanente de cookies. A escolha dura 180 dias no mesmo projeto/origem e é renovada quando muda a política de cookies ou os identificadores das integrações. O painel e as pré-visualizações não executam estas integrações. Scripts personalizados e serviços externos não estão abrangidos por este controlo.
 
