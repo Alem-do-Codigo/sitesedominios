@@ -48,6 +48,8 @@ O runtime de consentimento é incluído no site estático. Não depende da API S
 
 O CI e a validação das migrations comparam o schema declarativo com todas as migrations através de `supabase db schema declarative sync --experimental --no-apply`, falhando se resultar numa alteração. A flag experimental aplica-se apenas a esse comando na versão fixada do CLI. A baseline histórica não é reescrita para acomodar novas colunas.
 
+Os ficheiros declarativos contêm apenas estrutura. A criação do bucket `uploads` permanece na migration baseline e na configuração local de Storage em `supabase/config.toml`; não se repete o `INSERT` em `supabase/schemas`.
+
 ## Domínios e formulários
 
 Um domínio começa em `pending_dns`, passa a `active` quando zona, apex e `www` estão activos, e fica em `error` se a configuração falhar. A troca dos nameservers no registrador é sempre humana.

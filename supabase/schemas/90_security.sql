@@ -324,12 +324,6 @@ create policy intermediario_credito_data_all on public.intermediario_credito_dat
 create policy deployments_select on public.deployments for select to authenticated
   using (public.can_access_project(project_id));
 
-insert into storage.buckets (id, name, public, file_size_limit)
-values ('uploads', 'uploads', false, 5242880)
-on conflict (id) do update
-set public = excluded.public,
-    file_size_limit = excluded.file_size_limit;
-
 create policy uploads_select on storage.objects for select to authenticated
   using (
     bucket_id = 'uploads'

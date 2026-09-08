@@ -2,7 +2,13 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(35);
+
+select results_eq(
+  $$select public, file_size_limit from storage.buckets where id = 'uploads'$$,
+  $$values (false, 5242880::bigint)$$,
+  'migrations provision the private uploads bucket with the 5 MiB limit'
+);
 
 insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
 values
