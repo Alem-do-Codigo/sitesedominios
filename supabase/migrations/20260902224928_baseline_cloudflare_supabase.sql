@@ -288,6 +288,12 @@ security definer
 set search_path = ''
 as $$
 begin
+  if not (coalesce(new.raw_app_meta_data, '{}'::jsonb) ? 'role') then
+    update auth.users
+    set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"client"}'::jsonb
+    where id = new.id;
+  end if;
+
   insert into public.profiles (id, email, full_name, company_name, avatar_url)
   values (
     new.id,
