@@ -11,7 +11,10 @@ import {
 
 const invoke = async (name, body) => {
     const { data, error } = await api.functions.invoke(name, { body });
-    if (error) throw new Error(error.message || `Falha em ${name}`);
+    if (error) {
+        const details = await error.context?.json?.().catch(() => null);
+        throw new Error(details?.error?.message || error.message || `Falha em ${name}`);
+    }
     if (data?.error) throw new Error(data.error.message || data.error.code || `Falha em ${name}`);
     return data;
 };
