@@ -7,7 +7,8 @@ export function normalizeDomain(input) {
     const value = String(input || '').trim().toLowerCase();
     const hostname = new URL(value.includes('://') ? value : `https://${value}`).hostname
       .replace(/^www\./, '').replace(/\.$/, '');
-    if (!hostname.includes('.') || hostname.includes('..') || !/^[a-z0-9.-]+$/.test(hostname)) throw new Error();
+    if (!hostname.includes('.') || hostname.length > 253 || /^[0-9.]+$/.test(hostname)
+      || hostname.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) throw new Error();
     return hostname;
   } catch {
     throw new EdgeError('invalid_domain', 'O domínio é inválido.');
