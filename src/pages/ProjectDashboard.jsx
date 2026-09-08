@@ -4,6 +4,7 @@ import {
     BookOpen,
     CalendarDays,
     ClipboardList,
+    ExternalLink,
     FileText,
     FolderOpen,
     Globe2,
@@ -34,6 +35,7 @@ import ProjectSettings from './ProjectSettings';
 import { publishSite, rollbackSite } from '../utils/publishService';
 import { useMediaPreviews } from '../hooks/useMediaPreviews';
 import { submissionDisplayRows } from '../utils/submissionDisplay';
+import { normalizePanelLinkUrl } from '../utils/urlUtils';
 
 const tabDetails = {
     overview: ['Visão Geral', 'Resumo do projeto e da publicação.'],
@@ -174,10 +176,11 @@ export default function ProjectDashboard() {
 
     const { project, pages, hosting, deployments, submissions } = data || { project: null, pages: [], hosting: null, deployments: [], submissions: [] };
     const latestPublication = deployments.find(item => item.status === 'success');
+    const publishedUrl = latestPublication ? normalizePanelLinkUrl(hosting?.status === 'active' && hosting.domain ? `https://${hosting.domain}` : hosting?.pages_url, '') : '';
     const [title, description] = tabDetails[activeTab];
     const publishButton = <button disabled={busy || !project} onClick={() => run(() => publishSite(project), 'Site publicado.')} className="panel-button panel-button-success disabled:opacity-50 disabled:cursor-not-allowed"><Rocket className="w-4 h-4" />{busy ? 'A processar…' : 'Publicar site'}</button>;
 
-    return <PanelLayout navigation={navigation} footerNavigation={footerNavigation} navigationLabel="Gestão do projeto">
+    return <PanelLayout navigation={navigation} footerNavigation={footerNavigation} navigationLabel="Gestão do projeto" headerActions={publishedUrl && <a href={publishedUrl} target="_blank" rel="noopener noreferrer" title="Abrir site publicado num novo separador" className="panel-button panel-button-primary shrink-0"><ExternalLink className="h-4 w-4" aria-hidden="true" />Ver site</a>}>
         <div className="max-w-7xl mx-auto">
             <header className="panel-page-header">
                 <div>

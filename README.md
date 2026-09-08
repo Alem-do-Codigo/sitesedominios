@@ -20,6 +20,8 @@ O frontend usa `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`. O bucket p
 
 O painel usa uma navegação lateral de 256 px e um cabeçalho de 56 px. Em ecrãs pequenos, a navegação é recolhível. A Visão Geral, as áreas de conteúdo, Configurações e Sistema reutilizam os managers e o menu de utilizador existentes; o painel de clientes/administração e a conta seguem a mesma linguagem visual. Os editores de páginas, secções e formulários mantêm o seu próprio workspace, para não reduzir a área de trabalho do canvas.
 
+No cabeçalho do projeto, **Ver site** abre o site publicado num novo separador e permanece disponível em todas as secções do painel. Usa o domínio próprio quando está ativo e o endereço provisório nos restantes casos; só aparece quando existe uma publicação concluída e um endereço disponível. O cenário `tests/project-view-site.browser.mjs` valida o acesso, os estados de publicação e os tamanhos de ecrã com API simulada, através de `playwright-cli run-code --filename`.
+
 Na Administração, **Novo cliente** abre o convite num diálogo com email, nome completo e título do site. Fechar preserva o rascunho; durante o envio, os campos e o fecho ficam bloqueados. Os erros aparecem no diálogo e, após sucesso, este fecha e a lista de projetos é atualizada.
 
 O cenário `tests/admin-invite.browser.mjs` valida este fluxo com API simulada, sem enviar emails. Execute-o via `playwright-cli run-code --filename`, com o Vite e os valores fictícios descritos no [runbook de testes de navegador](docs/runbook-cloudflare-supabase.md).
