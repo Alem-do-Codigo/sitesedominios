@@ -18,7 +18,7 @@ Recuperar no projeto novo fontes/cores globais, favicon, WhatsApp, documentos le
 
 | Tarefa | Agente | Modelo | Dependências | Estado |
 |---|---|---|---|---|
-| Contrato, migration e testes de dados | Implementer | GPT-5.6 Sol | Nenhuma | Implementado; SQL depende de Docker/CI |
+| Contrato, migration e testes de dados | Implementer | GPT-5.6 Sol | Nenhuma | Implementado; migration e 56 testes SQL validados localmente |
 | Painel e editores | Frontend Visual + Implementer | GPT-5.6 Luna + Sol | Contrato fechado | Implementado e validado |
 | Publicação e consentimento | Implementer | GPT-5.6 Sol | Contrato fechado | Implementado e validado |
 | Revisão de segurança | Security | GPT-5.5 | Implementação integrada | Sem bloqueios reportados |
@@ -32,7 +32,7 @@ Aplicar localmente com `supabase migration up --local`, sem reset. Remotamente: 
 
 ## Decisões de integração
 
-- A verificação antiga do CI comparava o schema atual com o texto da primeira migration. Passa a comparar o estado declarativo com todas as migrations, permitindo evoluir sem reescrever história.
+- A verificação antiga do CI comparava o schema atual com o texto da primeira migration. Passa a comparar o estado declarativo com todas as migrations através de `db diff --use-migra`, sem comandos experimentais e sem reescrever história.
 - Uma única dependência nova para sanitização de HTML, `sanitize-html`, com versão fixa. Não há parser HTML artesanal nem dependência de consentimento externa.
 - O preview React mantém a navegação existente; a opção “Pré-visualizar publicação” usa o gerador num iframe isolado da sessão, com rastreio desativado, para verificar também favicon, cookies e WhatsApp.
 - Os testes de navegador simulam API e SDKs. A receção real de eventos nos fornecedores e o rollout remoto exigem um site de teste autorizado.

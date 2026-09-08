@@ -98,7 +98,9 @@ npx --yes --package @playwright/cli playwright-cli -s=consent-test close
 
 Estes testes usam API e SDKs simulados: comprovam a persistência/conflito no painel e os pedidos/inicializações permitidos pelo consentimento, sem enviar dados a Google/Meta. Um smoke test num site autorizado deve confirmar a receção dos eventos nos fornecedores. As capturas ficam em `output/playwright/`. Para o lint local, excluir worktrees e artefactos temporários se existirem (`--ignore-pattern '.worktrees/**' --ignore-pattern 'output/**' --ignore-pattern '.playwright-cli/**'`); o CI usa um checkout limpo.
 
-Validação local em 2026-09-08: 12 testes frontend e 73 Edge, typecheck das sete funções, build e cenários de navegador. O lint mantém dívida anterior dentro do limite do CI. A tentativa de `migration up --local` não conseguiu ligar a `127.0.0.1:54322` porque o Docker local não arranca; migration, pgTAP e paridade declarativa ficam por executar com Docker/CI. Não foi feito reset.
+Validação local em 2026-09-08: 12 testes frontend e 73 Edge, typecheck das sete funções, build e cenários de navegador. O lint mantém dívida anterior dentro do limite do CI. Após a indisponibilidade inicial do Docker, `migration up --local`, lint SQL e 56 testes pgTAP passaram, incluindo o bucket privado e o agendamento. Não foi feito reset.
+
+Para verificar a paridade, executar `npx supabase db diff --local --use-migra --schema 'public,private,auth,storage' --output-format text`. O CLI usa os `schema_paths` do projeto e compara bases temporárias construídas a partir das migrations e do schema. O CI exige SQL de diferenças vazio. Manter a lista de schemas entre aspas também no PowerShell; não é necessário ativar funcionalidades experimentais.
 
 Para retirar a funcionalidade, reverter painel e funções preservando `site_settings`. Um site já publicado conserva o seu HTML até ser republicado ou reposto um deployment anterior. Retirar identificadores e republicar desativa o rastreio configurado; não apagar configurações ou migrations como forma de rollback.
 

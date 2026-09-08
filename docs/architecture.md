@@ -46,9 +46,11 @@ A normalização e validação partilhadas definem o contrato consumido pelo pai
 
 O runtime de consentimento é incluído no site estático. Não depende da API Supabase nem envia um registo de consentimento para o servidor. Guarda a decisão por projeto/origem, com prazo de 180 dias e revisão ligada à política de cookies e IDs configurados. GA4 usa consentimento básico e mantém as opções publicitárias Google negadas; Meta depende da categoria marketing. Revogar bloqueia novas inicializações/eventos e remove os cookies próprios acessíveis. A pré-visualização nunca ativa estes SDKs. Scripts personalizados continuam fora desta garantia.
 
-O CI e a validação das migrations comparam o schema declarativo com todas as migrations através de `supabase db schema declarative sync --experimental --no-apply`, falhando se resultar numa alteração. A flag experimental aplica-se apenas a esse comando na versão fixada do CLI. A baseline histórica não é reescrita para acomodar novas colunas.
+O CI e a validação das migrations comparam todas as migrations com o schema declarativo através de `supabase db diff --local --use-migra`, que lê os `schema_paths` existentes e constrói bases temporárias isoladas. Uma diferença nos schemas `public`, `private`, `auth` ou `storage` faz a validação falhar. Não são usados comandos experimentais, nem são reescritas ou aplicadas migrations para corrigir divergências.
 
 Os ficheiros declarativos contêm apenas estrutura. A criação do bucket `uploads` permanece na migration baseline e na configuração local de Storage em `supabase/config.toml`; não se repete o `INSERT` em `supabase/schemas`.
+
+O schema declarativo também declara o job de publicação agendada, gerido pela extensão `pg_cron`, com o mesmo comando da migration correspondente. Os dados de configuração do bucket e o estado/periodicidade desse job são validados por pgTAP, pois o diff compara estrutura.
 
 ## Domínios e formulários
 
