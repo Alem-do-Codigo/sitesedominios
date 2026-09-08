@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { api } from '../lib/api';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { normalizeUser } from '../utils/authUser';
+import { normalizeUser, signupPayload } from '../utils/authUser';
 
 const AuthContext = createContext({});
 
@@ -54,8 +54,6 @@ export const AuthProvider = ({ children }) => {
 
     useEffect(() => {
         mountedRef.current = true;
-        if (initDone.current) return;
-        initDone.current = true;
 
         const initAuth = async () => {
             try {
@@ -85,7 +83,10 @@ export const AuthProvider = ({ children }) => {
             }
         };
 
-        initAuth();
+        if (!initDone.current) {
+            initDone.current = true;
+            initAuth();
+        }
 
         const { data: listener } = api.auth.onAuthStateChange(async (event, session) => {
             if (!mountedRef.current) return;
@@ -99,8 +100,11 @@ export const AuthProvider = ({ children }) => {
             } else if (event === 'SIGNED_OUT' || event === 'TOKEN_EXPIRED') {
                 if (mountedRef.current) setUser(null);
             }
-            // SIGNED_IN é tratado pelo signIn() diretamente — ignorado aqui
-            // para evitar double-render e a piscada na tela de login.
+            else if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session?.user) {
+                // A confirmação pode terminar depois do timeout inicial. Consultar
+                // fora do callback evita bloquear a inicialização do Auth.
+                setTimeout(() => refreshSession(), 0);
+            }
         });
 
         // Renova sessão quando o usuário volta à aba após inatividade
@@ -119,6 +123,14 @@ export const AuthProvider = ({ children }) => {
     }, [fetchProfile, refreshSession]);
 
     const value = {
+        signUp: async (input) => {
+            const result = await api.auth.signUp(signupPayload(input, window.location.origin + '/login'));
+            if (!result.error && result.data?.session?.user) {
+                const profile = await fetchProfile(result.data.session.user);
+                if (mountedRef.current) setUser(normalizeUser(result.data.session.user, profile));
+            }
+            return result;
+        },
         signIn: async (data) => {
             // 30s — mais tolerante a reconexões após inatividade
             const timeout = new Promise((_, reject) =>
@@ -131,7 +143,6 @@ export const AuthProvider = ({ children }) => {
                 return { data: null, error: { message: 'Servidor demorou para responder. Tente novamente.' } };
             }
             // Atualiza o usuário diretamente para garantir o redirect imediato.
-            // O onAuthStateChange ignora SIGNED_IN para evitar o double-render.
             if (result.data?.user) {
                 const profile = await fetchProfile(result.data.user);
                 if (mountedRef.current) setUser(normalizeUser(result.data.user, profile));

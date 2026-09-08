@@ -32,12 +32,12 @@ file_size_limit = "5MiB"
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3000"
-additional_redirect_urls = ["http://127.0.0.1:3000"]
-enable_signup = false
+additional_redirect_urls = ["http://127.0.0.1:3000", "http://127.0.0.1:3000/login", "http://127.0.0.1:3000/update-password", "http://localhost:5173/login", "http://localhost:5173/update-password", "http://127.0.0.1:5173/login", "http://127.0.0.1:5173/update-password"]
+enable_signup = true
 enable_anonymous_sign_ins = false
 
 [auth.email]
-enable_signup = false
+enable_signup = true
 enable_confirmations = true
 
 [edge_runtime]
