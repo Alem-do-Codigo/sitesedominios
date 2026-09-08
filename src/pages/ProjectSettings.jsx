@@ -321,7 +321,12 @@ function Settings({ projectId, onHostingChange }) {
                     <div><h2 className="font-semibold">WhatsApp</h2><p className="mt-1 text-sm text-slate-600">Mostra um botão flutuante no site publicado.</p></div>
                     <label className="flex items-center gap-3 text-sm font-medium"><input type="checkbox" checked={settings.whatsappWidget.enabled} onChange={(event) => updateNested('whatsappWidget', 'enabled', event.target.checked)} /> Ativar botão WhatsApp</label>
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <label className="grid gap-2 text-sm font-medium">Telefone internacional<input className={fieldClass} value={settings.whatsappWidget.phone} onChange={(event) => updateNested('whatsappWidget', 'phone', event.target.value)} placeholder="+351…" /></label>
+                        <label className="grid gap-2 text-sm font-medium">Telefone internacional
+                            <input type="tel" autoComplete="tel" className={fieldClass}
+                                value={settings.whatsappWidget.phone ? `+${settings.whatsappWidget.phone}` : ''}
+                                onChange={(event) => updateNested('whatsappWidget', 'phone', event.target.value.replace(/\D/g, ''))}
+                                placeholder="+351…" />
+                        </label>
                         <label className="grid gap-2 text-sm font-medium">Mensagem<input className={fieldClass} value={settings.whatsappWidget.message} onChange={(event) => updateNested('whatsappWidget', 'message', event.target.value)} /></label>
                     </div>
                     <ImageChoice label="Ícone do WhatsApp" hint="16 × 16 px é suficiente." value={settings.whatsappWidget.iconUrl} previewRevision={previewRevision} onPick={() => setMediaTarget('whatsappIcon')} onClear={() => updateNested('whatsappWidget', 'iconUrl', '')} />

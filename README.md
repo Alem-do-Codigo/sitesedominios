@@ -22,6 +22,8 @@ O painel usa uma navegação lateral de 256 px e um cabeçalho de 56 px. Em ecr�
 
 A criação e a confirmação de remoção de páginas usam diálogos. Em **Configurações**, cada projeto tem fontes primária/secundária, oito cores de atalho, favicon, WhatsApp flutuante, documentos legais e consentimento de cookies para GA4 e Meta Pixel. Guardar não publica: é necessário republicar para atualizar o site. As fontes aplicam-se aos elementos que usam Primary/Secondary; as cores são atalhos e não recolorem conteúdo já configurado.
 
+O telefone do WhatsApp apresenta `+` antes do indicativo internacional e aceita números colados com ou sem formatação. O indicativo tem de ser introduzido pelo utilizador; não é limitado a Portugal nem corrigido automaticamente. O valor guardado e o link usam apenas dígitos.
+
 Os documentos de privacidade, cookies e termos são preenchidos pelo responsável do site. As integrações permanecem bloqueadas até o visitante autorizar a categoria respetiva: estatística para GA4, marketing para Meta. O visitante pode rejeitar os opcionais ou rever a escolha no botão permanente de cookies. A escolha dura 180 dias no mesmo projeto/origem e é renovada quando muda a política de cookies ou os identificadores das integrações. O painel e as pré-visualizações não executam estas integrações. Scripts personalizados e serviços externos não estão abrangidos por este controlo.
 
 A configuração usa `projects.site_settings` e exige a migration das definições globais antes de disponibilizar o painel atualizado. Uma gravação concorrente apresenta conflito em vez de substituir os dados mais recentes. Consulte a sequência de disponibilização e validação no [runbook](docs/runbook-cloudflare-supabase.md).

@@ -69,7 +69,13 @@ async page => {
     await page.getByTitle('Editar HTML', { exact: true }).nth(1).click();
     await page.getByLabel('Política de cookies', { exact: true }).fill('<p>Cookies de teste.</p><script>window.legalAttack=true</script><img src=x onerror="window.legalAttack=true"><iframe src="https://example.test"></iframe>');
     await page.getByLabel('Ativar botão WhatsApp').check();
-    await page.getByLabel('Telefone internacional', { exact: true }).fill('+351 912 345 678');
+    const phone = page.getByLabel('Telefone internacional', { exact: true });
+    await phone.fill('442012345678');
+    check(await phone.inputValue() === '+442012345678', 'Telefone sem + não mostra o indicativo internacional');
+    await phone.fill('');
+    check(await phone.inputValue() === '', 'Não é possível limpar o telefone');
+    await phone.fill('+351 912 345 678');
+    check(await phone.inputValue() === '+351912345678', 'Telefone colado duplica o + ou altera os dígitos');
     await page.getByLabel('Mensagem', { exact: true }).fill('Olá do teste');
     await page.getByLabel('Google Analytics 4', { exact: true }).fill('G-ABC1234567');
     await page.getByLabel('Meta Pixel', { exact: true }).fill('123456789012345');
@@ -86,6 +92,7 @@ async page => {
     check(publications === 0, 'Guardar publicou automaticamente');
     await open(firstId);
     check(await page.getByLabel('Fonte primária', { exact: true }).inputValue() === 'Poppins', 'Fonte não persistiu');
+    check(await phone.inputValue() === '+351912345678', 'Telefone guardado não apresenta + ao recarregar');
     const favicon = page.getByAltText('Pré-visualização do favicon', { exact: true });
     await favicon.waitFor();
     check((await favicon.getAttribute('src')).includes('token=fake-preview'), 'Preview não usa URL temporário');

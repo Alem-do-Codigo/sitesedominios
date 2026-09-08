@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- O telefone do WhatsApp apresenta o prefixo internacional `+`, usa teclado telefónico e remove a formatação colada, preservando apenas os dígitos no valor guardado e no link.
 - Recuperação das definições globais por projeto: fontes, oito cores, favicon, WhatsApp e documentos legais, com referências permanentes de media e deteção de gravações concorrentes.
 - Consentimento por categoria para GA4 e Meta Pixel: aceitar, rejeitar, personalizar e revogar; carregamento apenas após autorização, validade de 180 dias e ausência de rastreio no painel/pré-visualizações.
 - Publicação aplica as configurações a páginas e artigos, incluindo agendamento; valida os dados e sanitiza os documentos legais antes de gerar o site.
