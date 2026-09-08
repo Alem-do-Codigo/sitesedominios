@@ -362,7 +362,7 @@ grant select on public.profiles to authenticated;
 grant update (full_name, company_name, phone, avatar_url, language_preference)
   on public.profiles to authenticated;
 grant select, insert, delete on public.projects to authenticated;
-grant update (title, description) on public.projects to authenticated;
+grant update (title, description, site_settings) on public.projects to authenticated;
 grant select, insert, update, delete
   on public.pages, public.menus, public.templates, public.categories, public.posts,
      public.forms, public.global_sections, public.media,
