@@ -33,12 +33,14 @@ jobs:
       - run: supabase db lint --local
       - run: supabase test db
       - name: Declarative schema parity
-        shell: pwsh
+        shell: bash
         run: |
-          $schemas = ((Get-ChildItem supabase/schemas/*.sql | Sort-Object Name | ForEach-Object { Get-Content -Raw $_.FullName }) -join "`n").Replace("`r`n", "`n").TrimEnd()
-          $baseline = (Get-Content -Raw supabase/migrations/20260902224928_baseline_cloudflare_supabase.sql).Replace("`r`n", "`n")
-          $baselineWithoutComment = ($baseline -split "`n", 2)[1].TrimEnd()
-          if ($schemas -cne $baselineWithoutComment) { throw 'supabase/schemas/*.sql divergiu da migration baseline' }
+          supabase db schema declarative sync --experimental --no-apply --name ci_declarative_drift
+          if [ -n "$(git status --porcelain -- supabase/migrations supabase/schemas)" ]; then
+            git status --short -- supabase/migrations supabase/schemas
+            echo 'O schema declarativo divergiu das migrations versionadas.'
+            exit 1
+          fi
 
   migrate:
     if: github.ref == 'refs/heads/main'

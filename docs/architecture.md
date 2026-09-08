@@ -46,7 +46,7 @@ A normalização e validação partilhadas definem o contrato consumido pelo pai
 
 O runtime de consentimento é incluído no site estático. Não depende da API Supabase nem envia um registo de consentimento para o servidor. Guarda a decisão por projeto/origem, com prazo de 180 dias e revisão ligada à política de cookies e IDs configurados. GA4 usa consentimento básico e mantém as opções publicitárias Google negadas; Meta depende da categoria marketing. Revogar bloqueia novas inicializações/eventos e remove os cookies próprios acessíveis. A pré-visualização nunca ativa estes SDKs. Scripts personalizados continuam fora desta garantia.
 
-O CI valida o schema declarativo contra todas as migrations com `supabase db schema declarative sync --no-apply`, falhando se resultar numa alteração. A baseline histórica não é reescrita para acomodar novas colunas.
+O CI e a validação das migrations comparam o schema declarativo com todas as migrations através de `supabase db schema declarative sync --experimental --no-apply`, falhando se resultar numa alteração. A flag experimental aplica-se apenas a esse comando na versão fixada do CLI. A baseline histórica não é reescrita para acomodar novas colunas.
 
 ## Domínios e formulários
 

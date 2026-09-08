@@ -43,7 +43,7 @@ jobs:
       - name: Declarative schema parity
         shell: bash
         run: |
-          supabase db schema declarative sync --no-apply --name ci_declarative_drift
+          supabase db schema declarative sync --experimental --no-apply --name ci_declarative_drift
           if [ -n "$(git status --porcelain -- supabase/migrations supabase/schemas)" ]; then
             git status --short -- supabase/migrations supabase/schemas
             echo 'O schema declarativo divergiu das migrations versionadas.'
