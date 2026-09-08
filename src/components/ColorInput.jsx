@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X, Smartphone, Monitor, Palette } from "lucide-react";
 
@@ -97,19 +97,23 @@ const CHECKERBOARD_BG = {
 };
 
 export const ColorInput = ({ label, value, onChange, device, presets = [], showOpacity = true }) => {
-  const [localValue, setLocalValue] = useState(value || "#ffffff");
+  const [localValue, setLocalValue] = useState(value ?? "");
   const [showPopup, setShowPopup] = useState(false);
   const [popupCoords, setPopupCoords] = useState({ top: 0, left: 0 });
   const popupRef = useRef(null);
   const buttonRef = useRef(null);
-  const pickerId = useRef(`picker-${Math.random().toString(36).substr(2, 9)}`);
+  const id = useId().replace(/:/g, "");
+  const pickerId = `picker-${id}`;
+  const textInputId = `color-${id}`;
   const timeoutRef = useRef(null);
 
   // Sync with prop value
   useEffect(() => {
     if (value !== localValue) {
-      setLocalValue(value || "#ffffff");
+      setLocalValue(value ?? "");
     }
+    // This effect reacts only to controlled prop changes; local edits are throttled below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   useEffect(() => {
@@ -168,6 +172,7 @@ export const ColorInput = ({ label, value, onChange, device, presets = [], showO
       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
         {label && (
           <label
+            htmlFor={textInputId}
             style={{ fontSize: "11px", fontWeight: "600", color: "var(--editor-text-secondary)" }}
           >
             {label}
@@ -176,7 +181,9 @@ export const ColorInput = ({ label, value, onChange, device, presets = [], showO
         <DeviceIndicator device={device} />
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
-        <div
+        <button
+          type="button"
+          aria-label={label ? `Escolher ${label.toLowerCase()}` : 'Escolher cor'}
           ref={buttonRef}
           onClick={(e) => {
             if (hasPresets) {
@@ -189,7 +196,7 @@ export const ColorInput = ({ label, value, onChange, device, presets = [], showO
               }
               setShowPopup(!showPopup);
             } else {
-              document.getElementById(pickerId.current).click();
+              document.getElementById(pickerId).click();
             }
           }}
           style={{
@@ -203,6 +210,8 @@ export const ColorInput = ({ label, value, onChange, device, presets = [], showO
             transition: "all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
             overflow: "hidden",
             position: "relative",
+            padding: 0,
+            backgroundColor: "transparent",
             ...CHECKERBOARD_BG,
           }}
           onMouseOver={(e) => {
@@ -215,10 +224,10 @@ export const ColorInput = ({ label, value, onChange, device, presets = [], showO
           }}
         >
           <div style={{ position: "absolute", inset: 0, background: localValue || "#ffffff" }} />
-        </div>
+        </button>
 
         <input
-          id={pickerId.current}
+          id={pickerId}
           type="color"
           value={displayValue && displayValue.startsWith("#") ? displayValue.slice(0, 7) : "#ffffff"}
           onChange={(e) => handleColorChange(serializeColor({ ...parseColor(e.target.value), a: parsed.a }))}
@@ -232,6 +241,7 @@ export const ColorInput = ({ label, value, onChange, device, presets = [], showO
         />
 
         <input
+          id={textInputId}
           type="text"
           value={displayValue || ""}
           onChange={(e) => handleColorChange(e.target.value)}
@@ -259,6 +269,7 @@ export const ColorInput = ({ label, value, onChange, device, presets = [], showO
             Opacidade
           </span>
           <input
+            aria-label={label ? `Opacidade de ${label.toLowerCase()}` : 'Opacidade da cor'}
             type="range"
             min="0"
             max="100"

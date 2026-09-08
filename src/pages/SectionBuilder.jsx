@@ -64,6 +64,8 @@ import {
 import LoadingSpinner from "../components/LoadingSpinner";
 import PublishOverlay from "../components/PublishOverlay";
 import RichTextEditor from "../components/RichTextEditor";
+import { normalizeProjectSettings } from "../utils/projectSettings";
+import { sanitizeLegalHtml } from "../utils/sanitizePanelHtml";
 
 // ==================== SECTION TEMPLATES ====================
 const SECTION_TEMPLATES = {
@@ -3244,7 +3246,8 @@ const SectionBuilder = () => {
   const [publishLabel, setPublishLabel] = useState("Publicando...");
   const [hasChanges, setHasChanges] = useState(false);
   const [publishedDomain, setPublishedDomain] = useState(null);
-  const projectLegalContent = { privacyPolicyContent: '', termsOfUseContent: '', legalLinkColor: '' };
+  const [projectSettings, setProjectSettings] = useState(null);
+  const loadRequest = useRef(0);
   const [templateType, setTemplateType] = useState(null); // 'header' | 'footer' | 'popup' | 'single_post'
   const [popupWidth, setPopupWidth] = useState(600);
   const [popupHeight, setPopupHeight] = useState(400);
@@ -3303,8 +3306,8 @@ const SectionBuilder = () => {
     "",
     "",
   ]);
-  const primaryFont = "Roboto";
-  const secondaryFont = "Roboto";
+  const primaryFont = projectSettings?.primaryFont || "Roboto";
+  const secondaryFont = projectSettings?.secondaryFont || "Roboto";
 
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [itemToDelete, setItemToDelete] = useState(null);
@@ -3646,10 +3649,12 @@ const SectionBuilder = () => {
   // Load page
   useEffect(() => {
     loadPage();
-  }, [pageId]);
+  }, [pageId, projectId]);
 
   const loadPage = async () => {
+    const request = ++loadRequest.current;
     setLoading(true);
+    setProjectSettings(null);
     // This component is reused across different pageId values (same route,
     // param-only change — React Router does not remount it). Without this reset,
     // isInitialLoad.current stays false from the previously edited resource, so the
@@ -3658,6 +3663,7 @@ const SectionBuilder = () => {
     // instead of the content that was actually just fetched from the DB.
     isInitialLoad.current = true;
     const loadTimeout = setTimeout(() => {
+      if (request !== loadRequest.current) return;
       console.error('loadPage timeout — Supabase não respondeu em 15s');
       setLoading(false);
     }, 15000);
@@ -3688,6 +3694,7 @@ const SectionBuilder = () => {
       }
 
       if (resourceError) throw resourceError;
+      if (request !== loadRequest.current) return;
       setPage(resourceData);
       setPageTitle(resourceData.title || "");
       setSeoDescription(resourceData.seo_settings?.description || "");
@@ -3712,9 +3719,9 @@ const SectionBuilder = () => {
           .eq("project_id", resourceData.project_id)
           .order("title", { ascending: true });
         if (pagesData) setProjectPages(pagesData);
-        setProjectColors([resourceData.brand_color || "#1b98e0", "#ffffff", "#1e293b", "#64748b", "", "", "", ""]);
+        setProjectColors((current) => current.some(Boolean) ? current : [resourceData.brand_color || "#1b98e0", "#ffffff", "#1e293b", "#64748b", "", "", "", ""]);
       } else {
-        setProjectColors([resourceData.brand_color || "#1b98e0", "#ffffff", "#1e293b", "#64748b", "", "", "", ""]);
+        setProjectColors((current) => current.some(Boolean) ? current : [resourceData.brand_color || "#1b98e0", "#ffffff", "#1e293b", "#64748b", "", "", "", ""]);
       }
 
       // Ensure templateType is synced with the resource type if query param is missing or to verify
@@ -3751,11 +3758,18 @@ const SectionBuilder = () => {
       // 2. Load Project to check config
       const { data: projectData } = await api
         .from("projects")
-        .select("user_id")
+        .select("user_id,site_settings")
         .eq("id", projectId)
         .single();
 
+      if (request !== loadRequest.current) return;
       if (projectData) {
+        const globalSettings = normalizeProjectSettings(projectData.site_settings || {});
+        for (const key of ['privacyPolicyContent', 'cookiePolicyContent', 'termsOfUseContent']) {
+          globalSettings[key] = sanitizeLegalHtml(globalSettings[key]);
+        }
+        setProjectSettings(globalSettings);
+        setProjectColors(globalSettings.projectColors);
         const { data: hosting } = await api.from("project_hosting").select("domain,pages_url,status").eq("project_id", projectId).maybeSingle();
         setPublishedDomain(hosting?.status === "active" && hosting.domain ? hosting.domain : hosting?.pages_url || null);
         const { data: profile } = await api
@@ -3843,7 +3857,7 @@ const SectionBuilder = () => {
       console.error("Error loading page or project:", err);
     } finally {
       clearTimeout(loadTimeout);
-      setLoading(false);
+      if (request === loadRequest.current) setLoading(false);
     }
   };
 
@@ -13782,9 +13796,13 @@ const SectionBuilder = () => {
                       secondaryFont: secondaryFont,
                       selectedBancos: selectedBancos,
                       mediaMetadata: mediaMetadata,
-                      privacyPolicyContent: projectLegalContent.privacyPolicyContent,
-                      termsOfUseContent: projectLegalContent.termsOfUseContent,
-                      legalLinkColor: projectLegalContent.legalLinkColor,
+                      privacyPolicyContent: projectSettings?.privacyPolicyContent || "",
+                      cookiePolicyContent: projectSettings?.cookiePolicyContent || "",
+                      termsOfUseContent: projectSettings?.termsOfUseContent || "",
+                      legalLinkColor: projectSettings?.legalLinkColor || "",
+                      projectColors,
+                      cookieConsent: projectSettings?.cookieConsent,
+                      whatsappWidget: projectSettings?.whatsappWidget,
                     }}
                   />
                 ))

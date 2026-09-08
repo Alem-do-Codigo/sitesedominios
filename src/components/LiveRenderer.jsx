@@ -12,10 +12,19 @@ import SectionRenderer from './SectionRenderer';
 import { api } from '../lib/api';
 import { X } from 'lucide-react';
 import { normalizeImageUrl, getFilenameFromUrl, normalizePanelLinkUrl } from '../utils/urlUtils';
-import { sanitizePanelHtml } from '../utils/sanitizePanelHtml';
+import { sanitizePanelHtml, sanitizeLegalHtml } from '../utils/sanitizePanelHtml';
+import { normalizeProjectSettings } from '../utils/projectSettings';
+import { resolveFontTokens } from '../utils/fontList';
+
+const resolveLegalSettings = (value) => ({
+    ...value,
+    privacyPolicyContent: sanitizeLegalHtml(resolveFontTokens(value.privacyPolicyContent || '', value.primaryFont, value.secondaryFont)),
+    cookiePolicyContent: sanitizeLegalHtml(resolveFontTokens(value.cookiePolicyContent || '', value.primaryFont, value.secondaryFont)),
+    termsOfUseContent: sanitizeLegalHtml(resolveFontTokens(value.termsOfUseContent || '', value.primaryFont, value.secondaryFont)),
+});
 
 // --- Recursive Block Renderer (Read-Only) ---
-const LiveBlock = ({ block, projectId, viewMode = 'desktop', onOpenPopup, mediaMetadata = {} }) => {
+const LiveBlock = ({ block, projectId, viewMode = 'desktop', onOpenPopup, mediaMetadata = {}, primaryFont, secondaryFont }) => {
     // Separate Styles: Wrapper vs Content
     let { marginTop, marginRight, marginBottom, marginLeft, ...visualStyles } = block.styles || {};
 
@@ -29,6 +38,9 @@ const LiveBlock = ({ block, projectId, viewMode = 'desktop', onOpenPopup, mediaM
 
         visualStyles = { ...visualStyles, ...mobile };
     }
+
+    if (visualStyles.fontFamily === 'Primary') visualStyles.fontFamily = primaryFont;
+    if (visualStyles.fontFamily === 'Secondary') visualStyles.fontFamily = secondaryFont;
 
     // Handle Background Opacity
     if (visualStyles.backgroundOpacity !== undefined && visualStyles.backgroundColor) {
@@ -70,6 +82,9 @@ const LiveBlock = ({ block, projectId, viewMode = 'desktop', onOpenPopup, mediaM
                             projectId={projectId}
                             viewMode={viewMode}
                             onOpenPopup={onOpenPopup}
+                            mediaMetadata={mediaMetadata}
+                            primaryFont={primaryFont}
+                            secondaryFont={secondaryFont}
                         />
                     ))}
                 </div>
@@ -194,7 +209,7 @@ const LiveBlock = ({ block, projectId, viewMode = 'desktop', onOpenPopup, mediaM
         let content = block.content;
         if (typeof content === 'object') content = '';
         if (content === '[object Object]') content = '';
-        const safeContent = sanitizePanelHtml(content);
+        const safeContent = resolveFontTokens(sanitizePanelHtml(content), primaryFont, secondaryFont);
 
         // Render HTML content safely
         if (block.type === 'text') {
@@ -228,7 +243,7 @@ const getBackgroundStyle = (background) => {
     return style.background || style.backgroundColor || style.backgroundImage ? style : {};
 };
 
-const LiveSection = ({ section, projectId, viewMode = 'desktop', onOpenPopup, menus = [], posts = [], templates = [], selectedBancos = [], mediaMetadata = {}, privacyPolicyContent = '', termsOfUseContent = '' }) => {
+const LiveSection = ({ section, projectId, viewMode = 'desktop', onOpenPopup, menus = [], posts = [], templates = [], selectedBancos = [], mediaMetadata = {}, privacyPolicyContent = '', cookiePolicyContent = '', termsOfUseContent = '', legalLinkColor = '', projectColors = [], primaryFont, secondaryFont }) => {
     // If it's a preset (not the generic 'section'), use SectionRenderer
     if (section.type && section.type !== 'section') {
         return (
@@ -238,7 +253,7 @@ const LiveSection = ({ section, projectId, viewMode = 'desktop', onOpenPopup, me
                 data={section.data}
                 style={section.style}
                 viewMode={viewMode}
-                context={{ menus, posts, templates, projectId, selectedBancos, mediaMetadata, privacyPolicyContent, termsOfUseContent }}
+                context={{ menus, posts, templates, projectId, selectedBancos, mediaMetadata, privacyPolicyContent, cookiePolicyContent, termsOfUseContent, legalLinkColor, projectColors, primaryFont, secondaryFont }}
             />
         );
     }
@@ -327,6 +342,8 @@ const LiveSection = ({ section, projectId, viewMode = 'desktop', onOpenPopup, me
                         viewMode={viewMode}
                         onOpenPopup={onOpenPopup}
                         mediaMetadata={mediaMetadata}
+                        primaryFont={primaryFont}
+                        secondaryFont={secondaryFont}
                     />
                 ))}
             </div>
@@ -337,16 +354,23 @@ const LiveSection = ({ section, projectId, viewMode = 'desktop', onOpenPopup, me
 const LiveRenderer = ({ sections, settings, projectId, pageId, viewMode = 'desktop', menus = [], posts = [], templates = [], selectedBancos = [], mediaMetadata = {} }) => {
     const [popups, setPopups] = React.useState([]);
     const [activePopupId, setActivePopupId] = React.useState(null);
-    const legalContent = { privacyPolicyContent: '', termsOfUseContent: '' };
+    const [projectSettings, setProjectSettings] = React.useState(() => normalizeProjectSettings({}));
+    const legalContent = React.useMemo(() => resolveLegalSettings(projectSettings), [projectSettings]);
 
     React.useEffect(() => {
         if (!projectId) return;
+        let active = true;
+        setProjectSettings(normalizeProjectSettings({}));
+        setPopups([]);
+        api.from('projects').select('site_settings').eq('id', projectId).single().then(({ data }) => {
+            if (active) setProjectSettings(normalizeProjectSettings(data?.site_settings || {}));
+        });
         const fetchPopups = async () => {
             const { data } = await api.from('templates').select('*').eq('project_id', projectId).eq('type', 'popup');
-            if (data) setPopups(data);
+            if (active && data) setPopups(data);
         };
         fetchPopups();
-
+        return () => { active = false; };
     }, [projectId]);
 
     const activePopup = activePopupId ? popups.find(p => p.id === activePopupId) : null;
@@ -373,6 +397,8 @@ const LiveRenderer = ({ sections, settings, projectId, pageId, viewMode = 'deskt
             });
         });
 
+        if (projectSettings.primaryFont) fonts.add(projectSettings.primaryFont);
+        if (projectSettings.secondaryFont) fonts.add(projectSettings.secondaryFont);
         if (fonts.size > 0) {
             const fontQuery = Array.from(fonts).map(f => `family=${f.replace(/ /g, '+')}:wght@300;400;500;600;700;800`).join('&');
             const link = document.createElement('link');
@@ -384,7 +410,7 @@ const LiveRenderer = ({ sections, settings, projectId, pageId, viewMode = 'deskt
                 document.head.removeChild(link);
             }
         }
-    }, [sections]);
+    }, [sections, projectSettings]);
 
     // Page Styles
     const pageStyle = {
@@ -424,6 +450,7 @@ const LiveRenderer = ({ sections, settings, projectId, pageId, viewMode = 'deskt
                     menus={menus}
                     posts={posts}
                     templates={templates}
+                    context={legalContent}
                 />
                 {sections.map(section => (
                     <LiveSection
@@ -438,7 +465,12 @@ const LiveRenderer = ({ sections, settings, projectId, pageId, viewMode = 'deskt
                         selectedBancos={selectedBancos}
                         mediaMetadata={mediaMetadata}
                         privacyPolicyContent={legalContent.privacyPolicyContent}
+                        cookiePolicyContent={legalContent.cookiePolicyContent}
                         termsOfUseContent={legalContent.termsOfUseContent}
+                        legalLinkColor={projectSettings.legalLinkColor}
+                        projectColors={projectSettings.projectColors}
+                        primaryFont={projectSettings.primaryFont}
+                        secondaryFont={projectSettings.secondaryFont}
                     />
                 ))}
                 <FooterRenderer 
@@ -449,6 +481,7 @@ const LiveRenderer = ({ sections, settings, projectId, pageId, viewMode = 'deskt
                     menus={menus}
                     posts={posts}
                     templates={templates}
+                    context={legalContent}
                 />
             </div>
 
@@ -482,7 +515,12 @@ const LiveRenderer = ({ sections, settings, projectId, pageId, viewMode = 'deskt
                                             onOpenPopup={setActivePopupId}
                                             mediaMetadata={mediaMetadata}
                                             privacyPolicyContent={legalContent.privacyPolicyContent}
+                                            cookiePolicyContent={legalContent.cookiePolicyContent}
                                             termsOfUseContent={legalContent.termsOfUseContent}
+                                            legalLinkColor={projectSettings.legalLinkColor}
+                                            projectColors={projectSettings.projectColors}
+                                            primaryFont={projectSettings.primaryFont}
+                                            secondaryFont={projectSettings.secondaryFont}
                                         />
                                     ))
                                 ) : (

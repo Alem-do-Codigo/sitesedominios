@@ -71,14 +71,47 @@ Validação em 2026-09-08: testes automáticos, build, TypeScript e cenário de 
 
 Publicar a Edge Function atualizada antes do painel que expõe a configuração ao cliente, pelos workflows existentes e após autorização. Esta funcionalidade não exige migrations. Para retirar o acesso, reverter a interface e repor a restrição administrativa na função; isso não remove domínios, zonas ou registos já criados. A remoção desses recursos é uma operação separada, com validação e autorização do titular.
 
-## 5. Rollback
+## 5. Definições globais, documentos e cookies
+
+Disponibilizar pela ordem: migration de `projects.site_settings`, Edge Functions de publicação, painel e republicação dos sites. Cada passo remoto segue os workflows existentes e exige autorização; guardar no painel não republica automaticamente. Os projetos existentes começam sem identificadores de rastreio, documentos, favicon ou WhatsApp configurados. Não é feita importação do sistema antigo.
+
+Para confirmar o fluxo, guardar configurações, recarregar o painel e gerar/publicar um site de teste autorizado. Verificar favicon e documentos em páginas e artigos, fontes Primary/Secondary, paleta do editor e ligação WhatsApp. Confirmar que uma segunda sessão não consegue sobrescrever silenciosamente uma versão mais recente. O formulário de configuração indica a necessidade de recarregar quando há conflito.
+
+Na pré-visualização da página, **Pré-visualizar publicação** abre o HTML gerado num iframe isolado, com media temporária e GA4/Meta desativados. Esta vista permite verificar os widgets globais sem publicar; a navegação React existente continua disponível ao fechar o diálogo.
+
+No navegador, usar um perfil sem preferências guardadas: antes de escolher ou ao rejeitar, não pode haver carregamento de GA4/Meta. Autorizar só estatística deve carregar apenas GA4; só marketing deve carregar apenas Meta. Reabrir preferências, revogar e confirmar bloqueio de novos eventos e remoção de cookies próprios acessíveis. Verificar SDK lento, preferências expiradas, política alterada e armazenamento indisponível. Os campos de código personalizado não são geridos por este mecanismo.
+
+O consentimento é guardado no navegador durante 180 dias, por projeto e origem; mudar entre domínio próprio, www e pages.dev pode exigir uma nova escolha. Esta entrega não inclui arquivo central de consentimentos, CMP, GTM ou importação/redação de documentos legais.
+
+Executar `npm test`, `npm run build`, `npm run typecheck:edge` e lint. Se Deno não estiver no PATH, usar `npx --yes deno check --node-modules-dir=none` com os mesmos sete entrypoints do script `typecheck:edge`. Com Docker ativo, executar `npx supabase migration up --local`, `npx supabase db lint --local` e `npx supabase test db`; nunca fazer reset para esta alteração.
+
+Com o Vite e os valores fictícios da secção 4, executar os cenários de navegador em sessões separadas:
+
+```powershell
+npx --yes --package @playwright/cli playwright-cli -s=settings-test open http://127.0.0.1:5174/login
+npx --yes --package @playwright/cli playwright-cli -s=settings-test run-code --filename tests/project-settings.browser.mjs
+npx --yes --package @playwright/cli playwright-cli -s=settings-test close
+npx --yes --package @playwright/cli playwright-cli -s=consent-test open http://127.0.0.1:5174/login
+npx --yes --package @playwright/cli playwright-cli -s=consent-test run-code --filename tests/cookie-consent.browser.mjs
+npx --yes --package @playwright/cli playwright-cli -s=consent-test close
+```
+
+Estes testes usam API e SDKs simulados: comprovam a persistência/conflito no painel e os pedidos/inicializações permitidos pelo consentimento, sem enviar dados a Google/Meta. Um smoke test num site autorizado deve confirmar a receção dos eventos nos fornecedores. As capturas ficam em `output/playwright/`. Para o lint local, excluir worktrees e artefactos temporários se existirem (`--ignore-pattern '.worktrees/**' --ignore-pattern 'output/**' --ignore-pattern '.playwright-cli/**'`); o CI usa um checkout limpo.
+
+Validação local em 2026-09-08: 12 testes frontend e 73 Edge, typecheck das sete funções, build e cenários de navegador. O lint mantém dívida anterior dentro do limite do CI. A tentativa de `migration up --local` não conseguiu ligar a `127.0.0.1:54322` porque o Docker local não arranca; migration, pgTAP e paridade declarativa ficam por executar com Docker/CI. Não foi feito reset.
+
+Para retirar a funcionalidade, reverter painel e funções preservando `site_settings`. Um site já publicado conserva o seu HTML até ser republicado ou reposto um deployment anterior. Retirar identificadores e republicar desativa o rastreio configurado; não apagar configurações ou migrations como forma de rollback.
+
+Issues propostas para acompanhamento (não criadas): **Recuperar definições globais por projeto** e **Consentimento GA4/Meta por categoria**. A primeira cobre persistência, painel e publicação; a segunda depende da primeira e cobre o runtime de consentimento e testes de rede.
+
+## 6. Rollback
 
 1. No histórico, escolher um deployment com estado `success` do mesmo projecto.
 2. Executar o rollback e confirmar que surge uma nova tentativa com trigger `rollback` e estado `success`.
 3. Validar o URL Pages e o domínio público.
 4. Se falhar, o deployment actualmente publicado permanece activo; corrigir a causa e repetir ou publicar novamente o conteúdo actual.
 
-## 6. Diagnóstico rápido
+## 7. Diagnóstico rápido
 
 - `hosting_not_configured`: confirmar os dois secrets Cloudflare.
 - `Failed to send a request to the Edge Function`: confirmar no separador Network se a função devolve `sb-error-code: NOT_FOUND`; nesse caso, validar o Environment `production`, o secret `SUPABASE_ACCESS_TOKEN` e executar **Deploy Supabase functions**.
@@ -88,7 +121,7 @@ Publicar a Edge Function atualizada antes do painel que expõe a configuração 
 - Formulário rejeitado: confirmar domínio activo/origem, schema, tamanho máximo de 64 KiB e rate limit.
 - Antes de activar formulários públicos, testar a função no Supabase alojado: alterar manualmente `cf-connecting-ip` não pode evitar o limite de 10 pedidos em dez minutos. Se conseguir, manter os formulários desactivados até a plataforma fornecer um endereço de origem confiável; a função ignora `x-forwarded-for` enviado pelo cliente.
 
-## 7. Administrar utilizadores
+## 8. Administrar utilizadores
 
 - Os clientes podem criar a própria conta em `/register`, confirmando o email antes de entrar e receber o projeto inicial `O meu site`. O convite do painel continua disponível para criar uma conta com o primeiro projeto; administradores não definem nem transmitem passwords de clientes.
 - Guardar papéis apenas em `app_metadata`. A promoção disponível é unidireccional: `client -> admin`.

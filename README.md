@@ -20,7 +20,11 @@ O frontend usa `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`. O bucket p
 
 O painel usa uma navegação lateral de 256 px e um cabeçalho de 56 px. Em ecrãs pequenos, a navegação é recolhível. A Visão Geral, as áreas de conteúdo, Configurações e Sistema reutilizam os managers e o menu de utilizador existentes; o painel de clientes/administração e a conta seguem a mesma linguagem visual. Os editores de páginas, secções e formulários mantêm o seu próprio workspace, para não reduzir a área de trabalho do canvas.
 
-A criação e a confirmação de remoção de páginas usam diálogos. Fontes primária/secundária, oito cores persistentes por projecto, definições avançadas e notificações persistentes não fazem parte deste alinhamento: requerem uma decisão sobre dados e persistência antes de serem implementadas.
+A criação e a confirmação de remoção de páginas usam diálogos. Em **Configurações**, cada projeto tem fontes primária/secundária, oito cores de atalho, favicon, WhatsApp flutuante, documentos legais e consentimento de cookies para GA4 e Meta Pixel. Guardar não publica: é necessário republicar para atualizar o site. As fontes aplicam-se aos elementos que usam Primary/Secondary; as cores são atalhos e não recolorem conteúdo já configurado.
+
+Os documentos de privacidade, cookies e termos são preenchidos pelo responsável do site. As integrações permanecem bloqueadas até o visitante autorizar a categoria respetiva: estatística para GA4, marketing para Meta. O visitante pode rejeitar os opcionais ou rever a escolha no botão permanente de cookies. A escolha dura 180 dias no mesmo projeto/origem e é renovada quando muda a política de cookies ou os identificadores das integrações. O painel e as pré-visualizações não executam estas integrações. Scripts personalizados e serviços externos não estão abrangidos por este controlo.
+
+A configuração usa `projects.site_settings` e exige a migration das definições globais antes de disponibilizar o painel atualizado. Uma gravação concorrente apresenta conflito em vez de substituir os dados mais recentes. Consulte a sequência de disponibilização e validação no [runbook](docs/runbook-cloudflare-supabase.md).
 
 ## Registo de clientes
 
