@@ -24,11 +24,11 @@ A criação e a confirmação de remoção de páginas usam diálogos. Fontes pr
 
 ## Registo de clientes
 
-O login inclui uma ligação para `/register`. O cliente indica nome, email e palavra-passe e confirma o email antes de entrar. A conta começa sem projetos associados. No Supabase local, o registo por email está ativo e a confirmação é obrigatória; consulte o email de teste no Mailpit do ambiente local. Para produção, aplique primeiro a migration de atribuição do papel de cliente e configure Auth/SMTP e os redirects conforme o [runbook](docs/runbook-cloudflare-supabase.md). Alterar `config.toml` não ativa o registo no projeto alojado.
+O login inclui uma ligação para `/register`. O cliente indica nome, email e palavra-passe e confirma o email antes de entrar. Após a confirmação, a conta recebe o primeiro projeto, `O meu site`. No Supabase local, o registo por email está ativo e a confirmação é obrigatória; consulte o email de teste no Mailpit do ambiente local. Para produção, aplique primeiro as migrations do registo de clientes e configure Auth/SMTP e os redirects conforme o [runbook](docs/runbook-cloudflare-supabase.md). Alterar `config.toml` não ativa o registo no projeto alojado.
 
-Para validar: criar uma conta de teste, confirmar o email, entrar no painel sem projetos e confirmar que a conta aparece como cliente na administração. Verificar também palavras-passe diferentes, email já registado, limite de tentativas e link de confirmação expirado.
+Para validar: criar uma conta de teste, confirmar o email, entrar no painel e confirmar o projeto `O meu site` e a conta como cliente na administração. Verificar também palavras-passe diferentes, email já registado, limite de tentativas e link de confirmação expirado.
 
-O teste de navegador `tests/signup-session.browser.mjs` simula Auth e uma confirmação com atraso de 5,5 s, verificando o acesso ao dashboard mesmo após o timeout inicial. Executar com o Vite em `http://127.0.0.1:5173` e `VITE_SUPABASE_URL=http://127.0.0.1:54321`, usando uma publishable key fictícia (não requer Supabase ativo):
+O teste de navegador `tests/signup-session.browser.mjs` simula Auth, a API de projetos e uma confirmação com atraso de 5,5 s, verificando que o dashboard apresenta `O meu site` mesmo após o timeout inicial. Executar com o Vite em `http://127.0.0.1:5173` e `VITE_SUPABASE_URL=http://127.0.0.1:54321`, usando uma publishable key fictícia (não requer Supabase ativo):
 
 ```powershell
 npx --yes --package @playwright/cli playwright-cli -s=signup-test open http://127.0.0.1:5173/register

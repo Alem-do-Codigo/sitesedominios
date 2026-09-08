@@ -7,9 +7,10 @@ async page => {
         return encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ sub: user.id, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }) + '.test';
     }, user);
     const session = { access_token: token, refresh_token: 'fake-test-refresh', expires_in: 3600, token_type: 'bearer', user };
+    const project = { id: '22222222-2222-4222-8222-222222222222', title: 'O meu site', description: null, created_at: '2026-09-08T00:00:00Z' };
     await page.route('**/auth/v1/user', async route => { await page.waitForTimeout(5500); await route.fulfill({ json: user }); });
     await page.route('**/rest/v1/profiles*', route => route.fulfill({ json: { id: user.id, full_name: 'Cliente Teste', language_preference: 'pt-PT' } }));
-    await page.route('**/rest/v1/projects*', route => route.fulfill({ json: [] }));
+    await page.route('**/rest/v1/projects*', route => route.fulfill({ json: [project] }));
     await page.unroute('**/auth/v1/signup**');
     await page.route('**/auth/v1/signup**', route => route.fulfill({ json: session }));
     await page.getByRole('textbox', { name: 'Nome completo', exact: true }).fill('Cliente Teste');
@@ -18,10 +19,10 @@ async page => {
     await page.getByRole('textbox', { name: 'Confirmar palavra-passe', exact: true }).fill('Teste-seguro-123');
     await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
     await page.waitForURL('**/dashboard', { timeout: 10000 });
-    await page.getByRole('heading', { name: 'Ainda não existem projetos associados' }).waitFor({ timeout: 5000 });
+    await page.getByRole('heading', { name: 'O meu site', exact: true }).waitFor({ timeout: 5000 });
     await page.evaluate(() => localStorage.clear());
     await page.goto('http://127.0.0.1:5173/login#access_token=' + token + '&refresh_token=fake-test-refresh&expires_in=3600&token_type=bearer&type=signup');
     await page.waitForURL('**/dashboard', { timeout: 10000 });
-    await page.getByRole('heading', { name: 'Ainda não existem projetos associados' }).waitFor({ timeout: 5000 });
-    return 'PASS: session returned by signup and email confirmation callback both reach the client dashboard';
+    await page.getByRole('heading', { name: 'O meu site', exact: true }).waitFor({ timeout: 5000 });
+    return 'PASS: confirmed signup session and slow email confirmation callback both show the initial project';
 }
