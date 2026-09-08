@@ -1,6 +1,7 @@
 import { renderComponentHtml } from './componentRenderers.js';
 import { getFilenameFromUrl } from './urlUtils.js';
 import { resolveFontTokens, getRichTextContentCss } from './fontList.js';
+import { generateCookieConsentHtml } from './cookieConsent.js';
 
 const escapeMetadata = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
@@ -647,10 +648,10 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
             terms: { title: 'Termos de Uso', content: context.termsOfUseContent || '' },
             cookies: { title: 'Política de Cookies', content: context.cookiePolicyContent || '' },
         };
-        const escAttr = (s) => String(s || '').replace(/"/g, '&quot;');
-        const sourcesHtml = Object.entries(docs).map(([key, d]) => `
-            <div data-legal-source="${key}" data-legal-title="${escAttr(d.title)}">${resolveFontTokens(d.content, context.primaryFont, context.secondaryFont) || '<p>Conteúdo não configurado.</p>'}</div>
-        `).join('');
+        const serializedDocs = JSON.stringify(Object.fromEntries(Object.entries(docs).map(([key, doc]) => [key, {
+            title: doc.title,
+            content: resolveFontTokens(doc.content, context.primaryFont, context.secondaryFont) || '<p>Conteúdo não configurado.</p>',
+        }]))).replace(/[<>&\u2028\u2029]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
         return `
         <dialog id="blx-legal-modal" aria-labelledby="blx-legal-title" style="border:0; background:transparent; padding:16px; width:100%; max-width:592px; max-height:100vh;">
@@ -665,16 +666,16 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
                 <div id="blx-legal-body" style="font-size:14px; color:#475569; line-height:1.6; word-break:break-word; overflow-wrap:break-word;"></div>
             </div>
         </dialog>
-        <div style="display:none;">${sourcesHtml}</div>
         <script>
+            window.blxLegalDocs = ${serializedDocs};
             window.blxOpenLegal = function(doc) {
                 var modal = document.getElementById('blx-legal-modal');
                 var titleEl = document.getElementById('blx-legal-title');
                 var bodyEl = document.getElementById('blx-legal-body');
-                var src = document.querySelector('[data-legal-source="' + doc + '"]');
+                var src = window.blxLegalDocs[doc];
                 if (!modal || !bodyEl) return;
-                if (titleEl) titleEl.textContent = src ? (src.getAttribute('data-legal-title') || '') : '';
-                bodyEl.innerHTML = src ? src.innerHTML : '<p>Conteúdo não configurado.</p>';
+                if (titleEl) titleEl.textContent = src ? src.title : '';
+                bodyEl.innerHTML = src ? src.content : '<p>Conteúdo não configurado.</p>';
                 if (!modal.open) modal.showModal();
                 if (typeof lucide !== 'undefined') lucide.createIcons();
             };
@@ -690,79 +691,7 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
     };
     const legalDocsModalHtml = generateLegalDocsModalHtml();
 
-    // Generate Cookie Consent Banner (LGPD)
-    const generateCookieConsentHtml = () => {
-        const cc = context.cookieConsent || {};
-        if (!cc.enabled) return '';
-
-        const bgColor = cc.bgColor || '#0f172a';
-        const borderColor = cc.borderColor || '#f5b400';
-        const textColor = cc.textColor || '#ffffff';
-        const linkColor = cc.linkColor || borderColor;
-        const buttonBgColor = cc.buttonBgColor || '#f5b400';
-        const buttonTextColor = cc.buttonTextColor || '#1e293b';
-        const policyLinkUrl = cc.policyLinkUrl || '';
-
-        // Se houver conteúdo cadastrado em Configurações > Textos Legais > Política de
-        // Cookies, o link abre o popup global de Documentos Legais (window.blxOpenLegal,
-        // definido acima). Sem conteúdo, cai pro link externo configurado; sem nenhum dos
-        // dois, fica só texto estático.
-        const hasCookiePolicyContent = !!(context.cookiePolicyContent || '').trim();
-
-        const policyLinkHtml = hasCookiePolicyContent
-            ? `<button type="button" onclick="if(window.blxOpenLegal) blxOpenLegal('cookies');" style="background:none; border:none; padding:0; font:inherit; color:${linkColor}; text-decoration:underline; font-weight:600; cursor:pointer;">Política de Cookies</button>`
-            : policyLinkUrl
-                ? `<a href="${policyLinkUrl}" target="_blank" rel="noopener" style="color:${linkColor}; text-decoration:underline; font-weight:600;">Política de Cookies</a>`
-                : `<span style="color:${linkColor}; font-weight:600;">Política de Cookies</span>`;
-
-        const iconHtml = (size) => cc.iconUrl
-            ? `<img src="${normalizeImageUrl(cc.iconUrl)}" style="width:${size}px; height:${size}px; object-fit:contain; border-radius:50%;" alt="Cookies" />`
-            : `<i data-lucide="cookie" style="width:${size}px; height:${size}px; display:inline-block; color:${borderColor}; fill:none;"></i>`;
-
-        return `
-        <div id="blx-cookie-banner" style="position:fixed; left:0; right:0; bottom:0; z-index:99998; display:none; background:${bgColor}; border-top:2px solid ${borderColor}; color:${textColor}; padding:16px 24px; box-shadow:0 -4px 24px rgba(0,0,0,0.2); font-family:inherit;">
-            <div style="max-width:1200px; margin:0 auto; display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-                <div style="width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                    ${iconHtml(22)}
-                </div>
-                <p style="flex:1; min-width:240px; margin:0; font-size:14px; line-height:1.5; color:${textColor};">
-                    Nós utilizamos cookies essenciais para garantir o funcionamento seguro da plataforma e processamento de pagamentos. Ao continuar, você concorda com nossa ${policyLinkHtml}.
-                </p>
-                <button id="blx-cookie-accept" type="button" style="background:${buttonBgColor}; color:${buttonTextColor}; border:none; padding:10px 28px; border-radius:8px; font-weight:700; font-size:14px; cursor:pointer; flex-shrink:0; white-space:nowrap;">Entendi</button>
-            </div>
-        </div>
-        <button id="blx-cookie-float" type="button" title="Preferências de cookies" style="position:fixed; left:20px; bottom:20px; z-index:99997; display:none; width:62px; height:62px; background:none; border:none; align-items:center; justify-content:center; cursor:pointer; padding:0; transition:transform 0.2s ease;">
-            ${iconHtml(31)}
-        </button>
-        <style>#blx-cookie-float:hover { transform: scale(1.1); }</style>
-        <script>
-        (function() {
-            var KEY = 'blx_cookie_consent';
-            var banner = document.getElementById('blx-cookie-banner');
-            var floatBtn = document.getElementById('blx-cookie-float');
-            var acceptBtn = document.getElementById('blx-cookie-accept');
-            var accepted = false;
-            try { accepted = localStorage.getItem(KEY) === 'accepted'; } catch (e) {}
-
-            function showFloat() { if (floatBtn) { floatBtn.style.display = 'flex'; if (typeof lucide !== 'undefined') lucide.createIcons(); } }
-            function showBanner() { if (banner) { banner.style.display = 'block'; if (typeof lucide !== 'undefined') lucide.createIcons(); } }
-
-            if (accepted) { showFloat(); } else { showBanner(); }
-
-            if (acceptBtn) acceptBtn.addEventListener('click', function() {
-                try { localStorage.setItem(KEY, 'accepted'); } catch (e) {}
-                if (banner) banner.style.display = 'none';
-                showFloat();
-            });
-            if (floatBtn) floatBtn.addEventListener('click', function() {
-                floatBtn.style.display = 'none';
-                showBanner();
-            });
-        })();
-        </script>
-        `;
-    };
-    const cookieConsentHtml = generateCookieConsentHtml();
+    const cookieConsentHtml = generateCookieConsentHtml(context, normalizeImageUrl);
 
     // Generate Floating WhatsApp Button
     const generateWhatsappWidgetHtml = () => {
@@ -777,7 +706,7 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
         // do fundo verde pra não ficar invisível.
         const hasCustomIcon = !!wa.iconUrl;
         const iconHtml = hasCustomIcon
-            ? `<img src="${normalizeImageUrl(wa.iconUrl)}" style="width:50px; height:50px; object-fit:contain;" alt="WhatsApp" />`
+            ? `<img src="${escapeMetadata(normalizeImageUrl(wa.iconUrl))}" style="width:50px; height:50px; object-fit:contain;" alt="WhatsApp" />`
             : `<i data-lucide="message-circle" style="width:42px; height:42px; display:inline-block; color:#ffffff; fill:none;"></i>`;
 
         const waLink = wa.message
@@ -789,7 +718,7 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
             : `position:fixed; right:20px; bottom:20px; z-index:99996; width:74px; height:74px; border-radius:50%; background:#25D366; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 16px rgba(0,0,0,0.3); text-decoration:none; transition:transform 0.2s ease;`;
 
         return `
-        <a id="blx-whatsapp-float" href="${waLink}" target="_blank" rel="noopener" title="Fale conosco no WhatsApp" style="${waBoxStyle}">
+        <a id="blx-whatsapp-float" href="${escapeMetadata(waLink)}" target="_blank" rel="noopener" title="Fale conosco no WhatsApp" style="${waBoxStyle}">
             ${iconHtml}
         </a>
         <style>#blx-whatsapp-float:hover { transform: scale(1.1); }</style>
@@ -818,19 +747,7 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
         ${(context.ogDescription || context.description) ? `<meta name="twitter:description" content="${escapeMetadata(context.ogDescription || context.description)}">` : ''}
         ${context.ogImage ? `<meta name="twitter:image" content="${escapeMetadata(context.ogImage)}">` : ''}
         ${lcpImageUrl ? `<link rel="preload" as="image" href="${lcpImageUrl}" fetchpriority="high">` : ''}
-        ${context.favicon ? `<link rel="icon" type="image/png" href="${context.favicon}">` : ''}
-        ${context.metaPixelId ? `<!-- Meta Pixel Code -->
-<script>
-!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-document,'script','https://connect.facebook.net/en_US/fbevents.js');
-fbq('init','${context.metaPixelId}');fbq('track','PageView');
-</script>
-<noscript><img height="1" width="1" style="display:none"
-src="https://www.facebook.com/tr?id=${context.metaPixelId}&ev=PageView&noscript=1"/></noscript>
-<!-- End Meta Pixel Code -->` : ''}
+        ${context.favicon ? `<link rel="icon" type="${/\.ico$/i.test(context.favicon) ? 'image/x-icon' : 'image/png'}" href="${escapeMetadata(context.favicon)}">` : ''}
         ${context.customCode || ''}
         ${googleFontsLink}
         <style>

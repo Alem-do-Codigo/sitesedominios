@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import MediaGallery from './MediaGallery';
 
-const ImagePickerModal = ({ isOpen, onClose, onSelect, projectId, initialFolder = 'site', allowFolderSelection = true }) => {
+const ImagePickerModal = ({ isOpen, onClose, onSelect, projectId, initialFolder = 'site', allowFolderSelection = true, acceptedMimeTypes }) => {
     return (
         <Dialog.Root open={isOpen} onOpenChange={onClose}>
             <Dialog.Portal>
@@ -15,8 +15,8 @@ const ImagePickerModal = ({ isOpen, onClose, onSelect, projectId, initialFolder 
                             Selecionar Imagem
                         </Dialog.Title>
                         <Dialog.Close asChild>
-                            <button className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors">
-                                <X className="w-5 h-5" />
+                            <button type="button" aria-label="Fechar seletor de imagem" className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors">
+                                <X className="w-5 h-5" aria-hidden="true" />
                             </button>
                         </Dialog.Close>
                     </div>
@@ -27,6 +27,7 @@ const ImagePickerModal = ({ isOpen, onClose, onSelect, projectId, initialFolder 
                             selectMode={true}
                             initialFolder={initialFolder}
                             allowFolderSelection={allowFolderSelection}
+                            acceptedMimeTypes={acceptedMimeTypes}
                             onSelect={(url) => {
                                 onSelect(url);
                                 onClose();

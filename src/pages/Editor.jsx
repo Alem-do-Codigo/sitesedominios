@@ -17,6 +17,7 @@ import { arrayMove } from '@dnd-kit/sortable';
 import { createBlock } from '../utils/blockFactories';
 import { useMediaPreviews } from '../hooks/useMediaPreviews';
 import { normalizePanelLinkUrl } from '../utils/urlUtils';
+import { normalizeProjectSettings } from '../utils/projectSettings';
 
 
 const DEFAULT_SECTIONS = [
@@ -157,6 +158,7 @@ const Editor = () => {
     const [sections, setSections] = useState([]);
     const [pageSettings, setPageSettings] = useState(DEFAULT_PAGE_SETTINGS);
     const [projectData, setProjectData] = useState(null);
+    const [projectSettings, setProjectSettings] = useState(null);
     const [pageData, setPageData] = useState(null);
     const [activeTab, setActiveTab] = useState('widgets'); // Lifted State
 
@@ -384,9 +386,13 @@ const Editor = () => {
 
 
     useEffect(() => {
+        let active = true;
+        setProjectSettings(null);
+        setLoading(true);
         if (projectId && pageId) {
-            loadData();
+            loadData(() => active);
         }
+        return () => { active = false; };
     }, [projectId, pageId]);
 
     const handleSectionsChange = (newSections) => {
@@ -394,17 +400,19 @@ const Editor = () => {
         setSections(newSections);
     };
 
-    const loadData = async () => {
+    const loadData = async (isActive = () => true) => {
         try {
             // 1. Fetch Project
             const { data: project, error: projError } = await api
                 .from('projects')
-                .select('id,title,description,user_id')
+                .select('id,title,description,user_id,site_settings')
                 .eq('id', projectId)
                 .single();
 
             if (projError) throw projError;
+            if (!isActive()) return;
             setProjectData(project);
+            setProjectSettings(normalizeProjectSettings(project.site_settings || {}));
 
             // 2. Fetch Content (Page or Template)
             const table = isTemplate ? 'templates' : 'pages';
@@ -415,6 +423,7 @@ const Editor = () => {
                 .single();
 
             if (contentError) throw contentError;
+            if (!isActive()) return;
 
             setPageData(contentData);
 
@@ -439,9 +448,9 @@ const Editor = () => {
                 setPageSettings(DEFAULT_PAGE_SETTINGS);
             }
         } catch (error) {
-            console.error('Error loading editor data:', error);
+            if (isActive()) console.error('Error loading editor data:', error);
         } finally {
-            setLoading(false);
+            if (isActive()) setLoading(false);
         }
     };
 
@@ -769,7 +778,7 @@ const Editor = () => {
                                 activeTab={activeTab}
                                 setActiveTab={setActiveTab}
                                 projectId={projectId}
-                                projectColors={[]}
+                                projectColors={projectSettings?.projectColors || []}
                             />
                         </div>
 

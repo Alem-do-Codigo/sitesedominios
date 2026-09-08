@@ -39,3 +39,5 @@ supabase/.temp/
 server/verify-output.txt
 server/verify-results.json
 .agents/
+output/playwright/
+.playwright-cli/

@@ -6,7 +6,7 @@ import { normalizeImageUrl, normalizePanelLinkUrl } from '../utils/urlUtils';
 import SectionRenderer from './SectionRenderer';
 
 // --- Static Block Renderer ---
-const StaticBlock = ({ block, viewMode, projectId }) => {
+const StaticBlock = ({ block, viewMode, projectId, context }) => {
     // Separate Styles
     let { marginTop, marginRight, marginBottom, marginLeft, ...visualStyles } = block.styles || {};
 
@@ -19,6 +19,8 @@ const StaticBlock = ({ block, viewMode, projectId }) => {
         if (mobile.marginLeft !== undefined) marginLeft = mobile.marginLeft;
         Object.assign(visualStyles, { ...block.mobileStyles }); // naive merge
     }
+    if (visualStyles.fontFamily === 'Primary') visualStyles.fontFamily = context?.primaryFont;
+    if (visualStyles.fontFamily === 'Secondary') visualStyles.fontFamily = context?.secondaryFont;
 
     // Visibility
     if (block.visibility) {
@@ -33,7 +35,7 @@ const StaticBlock = ({ block, viewMode, projectId }) => {
             return (
                 <div style={{ ...visualStyles, display: 'flex' }} className="w-full">
                     {block.children.map(child => (
-                        <StaticBlock key={child.id} block={child} viewMode={viewMode} projectId={projectId} />
+                        <StaticBlock key={child.id} block={child} viewMode={viewMode} projectId={projectId} context={context} />
                     ))}
                 </div>
             );
@@ -61,7 +63,7 @@ const StaticBlock = ({ block, viewMode, projectId }) => {
 };
 
 // --- Static Section Renderer ---
-const StaticSection = ({ section, viewMode, projectId }) => {
+const StaticSection = ({ section, viewMode, projectId, context }) => {
     // Visibility
     if (section.visibility) {
         if (viewMode === 'mobile' && section.visibility.mobile === false) return null;
@@ -109,14 +111,14 @@ const StaticSection = ({ section, viewMode, projectId }) => {
         <div style={containerStyle}>
             {background?.type === 'image' && <div className="absolute inset-0 bg-black" style={{ opacity: background.overlayOpacity, pointerEvents: 'none' }} />}
             <div style={contentStyle} className="relative z-10">
-                {(blocks || []).map(b => <StaticBlock key={b.id} block={b} viewMode={viewMode} projectId={projectId} />)}
+                {(blocks || []).map(b => <StaticBlock key={b.id} block={b} viewMode={viewMode} projectId={projectId} context={context} />)}
             </div>
         </div>
     );
 };
 
 
-const FooterRenderer = ({ projectId, pageId, viewMode, menus = [], posts = [], templates = [] }) => {
+const FooterRenderer = ({ projectId, pageId, viewMode, menus = [], posts = [], templates = [], context = {} }) => {
     const [template, setTemplate] = useState(null);
 
     useEffect(() => {
@@ -165,11 +167,11 @@ const FooterRenderer = ({ projectId, pageId, viewMode, menus = [], posts = [], t
                             data={section.data}
                             style={section.style}
                             viewMode={viewMode}
-                            context={{ menus, posts, templates }}
+                            context={{ ...context, menus, posts, templates, projectId }}
                         />
                     );
                 }
-                return <StaticSection key={section.id || idx} section={section} viewMode={viewMode} projectId={projectId} />;
+                return <StaticSection key={section.id || idx} section={section} viewMode={viewMode} projectId={projectId} context={context} />;
             })}
         </footer>
     );

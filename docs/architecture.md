@@ -38,6 +38,20 @@ O próprio utilizador pode editar o seu perfil através dos grants/RLS existente
 
 Cada publicação é integral e atómica. Os limites v1 são 500 ficheiros, 5 MiB por ficheiro e 50 MiB no total. Os deployments guardam estado e permitem rollback; um rollback cria uma nova tentativa e só aceita um deployment bem-sucedido do mesmo projecto.
 
+## Definições globais e consentimento
+
+`projects.site_settings` contém a configuração de apresentação, os documentos legais e os identificadores GA4/Meta. O grant de atualização inclui apenas esta coluna e os campos título/descrição já existentes; as RLS de proprietário/administrador mantêm-se. O painel usa `updated_at` na condição de gravação para detetar conflitos. Imagens são referidas pelo caminho permanente dentro do projeto e resolvidas para URLs temporários apenas no painel.
+
+A normalização e validação partilhadas definem o contrato consumido pelo painel e pela publicação. O snapshot autoritativo da Edge Function inclui as definições; o gerador aplica-as a páginas e artigos, com o mesmo caminho para publicação manual e agendada. A publicação valida os identificadores, cores, tipos e referências de media. O HTML dos documentos legais é sanitizado com uma lista de formatação textual e ligações permitidas, sem conteúdo incorporado nem código executável.
+
+O runtime de consentimento é incluído no site estático. Não depende da API Supabase nem envia um registo de consentimento para o servidor. Guarda a decisão por projeto/origem, com prazo de 180 dias e revisão ligada à política de cookies e IDs configurados. GA4 usa consentimento básico e mantém as opções publicitárias Google negadas; Meta depende da categoria marketing. Revogar bloqueia novas inicializações/eventos e remove os cookies próprios acessíveis. A pré-visualização nunca ativa estes SDKs. Scripts personalizados continuam fora desta garantia.
+
+O CI e a validação das migrations comparam todas as migrations com o schema declarativo através de `supabase db diff --local --use-migra`, que lê os `schema_paths` existentes e constrói bases temporárias isoladas. Uma diferença nos schemas `public`, `private`, `auth` ou `storage` faz a validação falhar. Não são usados comandos experimentais, nem são reescritas ou aplicadas migrations para corrigir divergências.
+
+Os ficheiros declarativos contêm apenas estrutura. A criação do bucket `uploads` permanece na migration baseline e na configuração local de Storage em `supabase/config.toml`; não se repete o `INSERT` em `supabase/schemas`.
+
+O schema declarativo também declara o job de publicação agendada, gerido pela extensão `pg_cron`, com o mesmo comando da migration correspondente. Os dados de configuração do bucket e o estado/periodicidade desse job são validados por pgTAP, pois o diff compara estrutura.
+
 ## Domínios e formulários
 
 Um domínio começa em `pending_dns`, passa a `active` quando zona, apex e `www` estão activos, e fica em `error` se a configuração falhar. A troca dos nameservers no registrador é sempre humana.

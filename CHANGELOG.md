@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Recuperação das definições globais por projeto: fontes, oito cores, favicon, WhatsApp e documentos legais, com referências permanentes de media e deteção de gravações concorrentes.
+- Consentimento por categoria para GA4 e Meta Pixel: aceitar, rejeitar, personalizar e revogar; carregamento apenas após autorização, validade de 180 dias e ausência de rastreio no painel/pré-visualizações.
+- Publicação aplica as configurações a páginas e artigos, incluindo agendamento; valida os dados e sanitiza os documentos legais antes de gerar o site.
+- O CI e o workflow de migrations comparam o schema declarativo com o conjunto das migrations usando o comparador estável `migra`, preservando as migrations históricas. Testes SQL confirmam o bucket privado e o agendamento de publicação.
 - Clientes podem configurar o primeiro domínio do seu projeto e verificar a ligação em Configurações, com instruções de nameservers, estados legíveis e erros do serviço. O backend valida propriedade e associações de zonas, serializa a operação com a publicação e mantém trocas de domínio sob controlo administrativo.
 - Registo público de clientes em `/register`, com confirmação de email, criação automática do perfil, atribuição do papel de cliente e primeiro projeto `O meu site`; preserva os convites administrativos e não duplica projetos existentes.
 - Alinhamento visual do painel: navegação lateral, cabeçalho, áreas de conteúdo, configurações, conta e administração usam uma estrutura e estilos coerentes, preservando os workspaces dos editores.

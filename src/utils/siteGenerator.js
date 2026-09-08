@@ -1,4 +1,5 @@
 import { generateHTML } from './htmlGenerator.js';
+import { validateProjectSettings } from './projectSettings.js';
 
 const encoder = new TextEncoder();
 
@@ -30,7 +31,11 @@ export function generateSiteFiles(snapshot, options = {}) {
   const menus = Object.fromEntries((snapshot.menus || []).map((menu) => [menu.id, menu]));
   const visiblePosts = duePosts(snapshot.posts || [], now);
   const publishedForms = (snapshot.forms || []).filter((form) => form.is_published === true);
+  const settings = validateProjectSettings(snapshot.project?.site_settings ?? {}, { projectId: snapshot.project?.id, media: snapshot.media || [] });
   const common = {
+    ...settings,
+    projectId: snapshot.project.id,
+    trackingEnabled: options.trackingEnabled !== false,
     forms: publishedForms,
     posts: visiblePosts,
     menus,

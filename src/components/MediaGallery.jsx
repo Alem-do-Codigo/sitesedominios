@@ -12,7 +12,8 @@ const MediaGallery = ({
     initialFolder = 'site', 
     gridCols = 'grid-cols-2 md:grid-cols-4 lg:grid-cols-5',
     mediaMetadata: externalMetadata,
-    onMetadataChange: externalSetMetadata
+    onMetadataChange: externalSetMetadata,
+    acceptedMimeTypes,
 }) => {
     const [images, setImages] = useState([]);
     const [localMetadata, setLocalMetadata] = useState({});
@@ -105,7 +106,8 @@ const MediaGallery = ({
             if (error) throw error;
 
             const prefix = currentFolder ? `${projectId}/${currentFolder}/` : `${projectId}/`;
-            const filteredData = (data || []).filter(item => item.file_path.startsWith(prefix));
+            const filteredData = (data || []).filter((item) => item.file_path.startsWith(prefix)
+                && (!acceptedMimeTypes || acceptedMimeTypes.includes(String(item.mime_type || '').toLowerCase())));
             const withPreviews = await Promise.all(filteredData.map(async item => {
                 const path = durableMediaPath(projectId, item.file_path);
                 const { data: signed } = await api.storage.from(bucket).createSignedUrl(path, 3600);
@@ -119,7 +121,7 @@ const MediaGallery = ({
             setLoading(false);
             isFetching.current = false;
         }
-    }, [projectId, currentFolder, bucket, images.length]);
+    }, [projectId, currentFolder, bucket, images.length, acceptedMimeTypes]);
 
     useEffect(() => {
         if (projectId) {
@@ -240,7 +242,7 @@ const MediaGallery = ({
                     <div>
                         <input
                             type="file"
-                            accept="image/png, image/jpeg, image/jpg, image/gif, image/svg+xml, image/webp, video/*"
+                            accept={acceptedMimeTypes?.join(',') || 'image/png, image/jpeg, image/jpg, image/gif, image/svg+xml, image/webp, video/*'}
                             onChange={handleUpload}
                             disabled={uploading}
                             className="hidden"

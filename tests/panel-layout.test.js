@@ -13,9 +13,11 @@ const server = await createServer({
         enforce: 'pre',
         resolveId(id) {
             if (/\/context\/AuthContext(?:\.jsx)?$/.test(id)) return '\0panel-test-auth';
+            if (/\/components\/RichTextEditor(?:\.jsx)?$/.test(id)) return '\0panel-test-rich-editor';
         },
         load(id) {
             if (id === '\0panel-test-auth') return 'export const useAuth = () => ({ user: { full_name: "Conta de teste", role: "client" }, signOut: async () => {} });';
+            if (id === '\0panel-test-rich-editor') return 'export default function RichTextEditor() { return null; }';
         },
     }],
 });
@@ -39,9 +41,9 @@ try {
 
     const { default: ProjectSettings } = await server.ssrLoadModule('/src/pages/ProjectSettings.jsx');
     const settings = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ProjectSettings)));
-    assert.match(settings, /Domínio próprio/, 'O cliente deve encontrar a configuração mesmo sem alojamento');
-    assert.match(settings, /name="domain"/, 'A configuração deve incluir o campo de domínio');
-    assert.match(settings, /nameservers/, 'A configuração deve explicar a alteração de DNS');
+    assert.match(settings, /role="status"[^>]*>A carregar definições/, 'A edição deve anunciar o carregamento da configuração');
+    assert.doesNotMatch(settings, /Guardar definições/, 'A edição não deve permitir guardar antes de carregar a versão do projeto');
+    // O formulário de domínio depende da leitura assíncrona, coberta em configure-domain.browser.mjs.
 } finally {
     await server.close();
 }

@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useRef, useState, useCallback, useMemo, useEffect, useId } from 'react';
 import ReactQuill, { Quill } from 'react-quill-new';
 import { createPortal } from 'react-dom';
 import { X, Palette, Link2, AlignLeft, AlignCenter, AlignRight, AlignJustify } from 'lucide-react';
@@ -199,7 +199,7 @@ const LinkButton = ({ getEditor, lastRange }) => {
 const RichTextEditor = ({ value, onChange, label, projectColors = [] }) => {
     const quillRef = useRef(null);
     const lastRange = useRef(null);
-    const toolbarId = useRef(`rte-${Math.random().toString(36).substr(2, 8)}`).current;
+    const toolbarId = `rte-${useId().replace(/:/g, '')}`;
 
     const [textColor, setTextColor] = useState('#1e293b');
     const [bgColor, setBgColor] = useState('transparent');
@@ -211,6 +211,11 @@ const RichTextEditor = ({ value, onChange, label, projectColors = [] }) => {
     useEffect(() => { ensureGoogleFontsLoaded(); }, []);
 
     const getEditor = () => quillRef.current?.getEditor();
+
+    useEffect(() => {
+        const root = getEditor()?.root;
+        if (root) root.setAttribute('aria-label', label || 'Conteúdo de texto rico');
+    }, [label, htmlMode]);
 
     const handleSelectionChange = useCallback((range) => {
         if (range) {
@@ -268,7 +273,7 @@ const RichTextEditor = ({ value, onChange, label, projectColors = [] }) => {
 
     const modules = useMemo(() => ({
         toolbar: { container: `#${toolbarId}` }
-    }), []);
+    }), [toolbarId]);
 
     const formats = ['size', 'font', 'bold', 'italic', 'underline', 'strike', 'color', 'background', 'list', 'align', 'link'];
 
@@ -284,9 +289,9 @@ const RichTextEditor = ({ value, onChange, label, projectColors = [] }) => {
     return (
         <div className="rte-wrapper">
             {label && (
-                <label style={{ fontSize: '11px', fontWeight: '600', color: 'var(--editor-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'block' }}>
+                <span style={{ fontSize: '11px', fontWeight: '600', color: 'var(--editor-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'block' }}>
                     {label}
-                </label>
+                </span>
             )}
 
             <div className="rte-custom-toolbar ql-toolbar ql-snow" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '2px' }}>
@@ -370,12 +375,12 @@ const RichTextEditor = ({ value, onChange, label, projectColors = [] }) => {
                 {/* Alignment — custom buttons (outside Quill to keep selection) */}
                 {!htmlMode && (
                     <span className="ql-formats" style={{ display: 'inline-flex', alignItems: 'center', gap: '1px' }}>
-                        {ALIGN_BUTTONS.map(({ value, Icon, title }) => (
-                            <button key={value} type="button" title={title}
-                                onMouseDown={(e) => { e.preventDefault(); handleAlignChange(value); }}
-                                style={{ ...btnBase, color: currentAlign === value ? 'var(--primary-color, #3b82f6)' : 'var(--editor-text-main, #444)' }}
+                        {ALIGN_BUTTONS.map((button) => (
+                            <button key={button.value} type="button" title={button.title}
+                                onMouseDown={(e) => { e.preventDefault(); handleAlignChange(button.value); }}
+                                style={{ ...btnBase, color: currentAlign === button.value ? 'var(--primary-color, #3b82f6)' : 'var(--editor-text-main, #444)' }}
                             >
-                                <Icon size={14} />
+                                {React.createElement(button.Icon, { size: 14 })}
                             </button>
                         ))}
                     </span>
@@ -393,6 +398,7 @@ const RichTextEditor = ({ value, onChange, label, projectColors = [] }) => {
             <div className="rte-editor-area">
                 {htmlMode ? (
                     <textarea
+                        aria-label={label || 'Conteúdo de texto rico'}
                         value={value || ''}
                         onChange={(e) => onChange(e.target.value)}
                         spellCheck={false}
