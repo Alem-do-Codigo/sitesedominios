@@ -42,6 +42,10 @@ Cada publicação é integral e atómica. Os limites v1 são 500 ficheiros, 5 Mi
 
 Um domínio começa em `pending_dns`, passa a `active` quando zona, apex e `www` estão activos, e fica em `error` se a configuração falhar. A troca dos nameservers no registrador é sempre humana.
 
+`configure-domain` permite ao proprietário configurar o primeiro domínio e verificar a ligação. Valida o acesso ao projeto e reutiliza o lock de publicação, impedindo configurações e publicações concorrentes. Uma zona Cloudflare já existente só pode ser retomada pelo cliente quando o domínio e o `zone_id` correspondem ao alojamento guardado do seu projeto; outras associações exigem suporte. O `zone_id` e os nameservers são guardados antes de associar apex/www, permitindo repetir a operação após uma falha do fornecedor.
+
+A troca de um domínio já associado continua reservada ao administrador: o fluxo existente não remove bindings antigos no Pages. O suporte deve resolver essas associações antes da troca. A validação rejeita IPs, labels DNS inválidas e nomes demasiado longos antes de reservar o domínio. Uma falha temporária de verificação preserva o estado de um domínio já ativo. Não há alterações de schema ou permissões de escrita direta em `project_hosting`, nem suporte novo a subdomínios por CNAME.
+
 Os formulários públicos não recebem uma chave Supabase. `submit-form` valida origem e schema, rejeita o honeypot, limita o corpo a 64 KiB e aplica 10 pedidos por 10 minutos por formulário/origem anonimizada. Não aceita anexos.
 
 ## Limites de âmbito

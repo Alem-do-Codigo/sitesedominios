@@ -36,6 +36,12 @@ try {
     assert.match(panel, /aria-label="Abrir navegação"/, 'O menu móvel deve ter um nome acessível');
     assert.match(panel, /aria-current="page"[^>]*href="\/dashboard"|href="\/dashboard"[^>]*aria-current="page"/, 'A navegação deve identificar a página atual');
     assert.doesNotMatch(panel, /href="\/admin"/, 'A navegação do cliente não deve expor a administração');
+
+    const { default: ProjectSettings } = await server.ssrLoadModule('/src/pages/ProjectSettings.jsx');
+    const settings = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ProjectSettings)));
+    assert.match(settings, /Domínio próprio/, 'O cliente deve encontrar a configuração mesmo sem alojamento');
+    assert.match(settings, /name="domain"/, 'A configuração deve incluir o campo de domínio');
+    assert.match(settings, /nameservers/, 'A configuração deve explicar a alteração de DNS');
 } finally {
     await server.close();
 }

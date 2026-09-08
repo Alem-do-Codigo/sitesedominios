@@ -27,6 +27,15 @@ assert.equal(isTemporaryPreviewUrl('project-id/image.png'), false);
 assert.deepEqual(publishPayload({ id: 'p1' }), { projectId: 'p1' });
 assert.deepEqual(rollbackPayload('p1', 'd1'), { projectId: 'p1', deploymentId: 'd1' });
 assert.deepEqual(domainPayload('p1', ' example.pt '), { projectId: 'p1', domain: 'example.pt' });
+const originalFetch = globalThis.fetch;
+try {
+    globalThis.fetch = async () => Response.json({ error: { code: 'domain_requires_admin', message: 'Este domínio precisa de validação pelo suporte.' } }, { status: 409 });
+    await assert.rejects(publishService.configureDomain('p1', 'example.pt'), /validação pelo suporte/);
+    globalThis.fetch = async () => { throw new Error('Sem ligação'); };
+    await assert.rejects(publishService.configureDomain('p1', 'example.pt'), /Failed to send a request/);
+} finally {
+    globalThis.fetch = originalFetch;
+}
 assert.deepEqual(invitePayload(' a@b.pt ', ' Ana ', ' Site '), { email: 'a@b.pt', fullName: 'Ana', siteTitle: 'Site' });
 assert.deepEqual(adminUsersListPayload(2, 25), { action: 'list', page: 2, perPage: 25 });
 assert.deepEqual(adminUserPromotePayload(' user-id '), { action: 'promote', userId: 'user-id' });
