@@ -1,7 +1,7 @@
 import { EdgeError } from './errors.js';
 
 const API = 'https://api.cloudflare.com/client/v4';
-const UPLOAD_BATCH_LIMIT = 40 * 1024 * 1024;
+const UPLOAD_BATCH_LIMIT = 25 * 1024 * 1024;
 
 export class CloudflareClient {
   constructor({ accountId, apiToken, fetch = globalThis.fetch }) {
@@ -59,12 +59,7 @@ export class CloudflareClient {
     let batchBytes = 0;
     const uploadBatch = async () => {
       if (!batch.length) return;
-      await this.assetRequest(jwt, '/pages/assets/upload', batch.map((asset) => ({
-        key: asset.hash,
-        value: bytesToBase64(asset.bytes),
-        metadata: { contentType: asset.contentType || 'application/octet-stream' },
-        base64: true,
-      })));
+      await this.assetRequest(jwt, '/pages/assets/upload', assetUploadBody(batch));
     };
     for (const asset of assets) {
       if (!wanted.has(asset.hash)) continue;
@@ -83,11 +78,13 @@ export class CloudflareClient {
   async assetRequest(jwt, path, body) {
     let response;
     try {
-      response = await this.fetch(`${API}${path}`, {
+      const init = {
         method: 'POST',
         headers: { Authorization: `Bearer ${jwt}`, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+        body: body instanceof ReadableStream ? body : JSON.stringify(body),
+      };
+      if (body instanceof ReadableStream) init.duplex = 'half';
+      response = await this.fetch(`${API}${path}`, init);
     } catch {
       throw new EdgeError('cloudflare_error', 'Cloudflare não respondeu.', 502);
     }
@@ -147,8 +144,36 @@ export class CloudflareClient {
   }
 }
 
-function bytesToBase64(bytes) {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
+export function bytesToBase64(bytes) {
+  if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
+  let encoded = '';
+  for (let i = 0; i < bytes.length; i += 0x6000) {
+    encoded += btoa(String.fromCharCode(...bytes.subarray(i, i + 0x6000)));
+  }
+  return encoded;
+}
+
+function assetUploadBody(assets) {
+  const encoder = new TextEncoder();
+  function* parts() {
+    yield '[';
+    for (let index = 0; index < assets.length; index += 1) {
+      const asset = assets[index];
+      if (index) yield ',';
+      yield `{"key":${JSON.stringify(asset.hash)},"value":"`;
+      for (let offset = 0; offset < asset.bytes.length; offset += 0x6000) {
+        yield bytesToBase64(asset.bytes.subarray(offset, offset + 0x6000));
+      }
+      yield `","metadata":{"contentType":${JSON.stringify(asset.contentType || 'application/octet-stream')}},"base64":true}`;
+    }
+    yield ']';
+  }
+  const iterator = parts();
+  return new ReadableStream({
+    pull(controller) {
+      const { done, value } = iterator.next();
+      if (done) controller.close();
+      else controller.enqueue(encoder.encode(value));
+    },
+  });
 }

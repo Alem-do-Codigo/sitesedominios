@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { EdgeError } from './errors.js';
 
 const FILE_LIMIT = 500;
-const FILE_SIZE_LIMIT = 5 * 1024 * 1024;
+const FILE_SIZE_LIMIT = 25 * 1024 * 1024;
 const TOTAL_SIZE_LIMIT = 50 * 1024 * 1024;
 
 export function enforceFileLimits(files) {
@@ -20,14 +21,16 @@ export async function preparePublicationFiles({ generated, media, download }) {
     generated.length + media.length,
     [...generated.map((file) => file.bytes.byteLength), ...mediaSizes],
   );
-  return [...generated, ...await Promise.all(media.map(download))];
+  const downloaded = [];
+  for (const item of media) downloaded.push(await download(item));
+  return enforceFileLimits([...generated, ...downloaded]);
 }
 
 function enforceSizes(fileCount, sizes) {
   if (fileCount > FILE_LIMIT) throw new EdgeError('file_limit', 'A publicação excede 500 ficheiros.');
   let total = 0;
   for (const size of sizes) {
-    if (size > FILE_SIZE_LIMIT) throw new EdgeError('file_size_limit', 'Um ficheiro excede 5 MiB.');
+    if (size > FILE_SIZE_LIMIT) throw new EdgeError('file_size_limit', 'Um ficheiro excede 25 MiB.');
     total += size;
   }
   if (total > TOTAL_SIZE_LIMIT) throw new EdgeError('total_size_limit', 'A publicação excede 50 MiB.');
@@ -93,15 +96,11 @@ export async function rollbackProject({ projectId, deploymentId, actorId, claims
 
 export async function hashFiles(files) {
   const canonical = files.slice().sort((a, b) => a.path.localeCompare(b.path));
-  const chunks = [];
+  const hash = createHash('sha256');
   for (const file of canonical) {
-    chunks.push(new TextEncoder().encode(`${file.path}\0${file.bytes.byteLength}\0`), file.bytes);
+    hash.update(`${file.path}\0${file.bytes.byteLength}\0`).update(file.bytes);
   }
-  const size = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
-  const joined = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.byteLength; }
-  return hex(await crypto.subtle.digest('SHA-256', joined));
+  return hash.digest('hex');
 }
 
 export async function addFileHashes(files) {

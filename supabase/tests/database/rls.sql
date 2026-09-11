@@ -6,8 +6,8 @@ select plan(36);
 
 select results_eq(
   $$select public, file_size_limit from storage.buckets where id = 'uploads'$$,
-  $$values (false, 5242880::bigint)$$,
-  'migrations provision the private uploads bucket with the 5 MiB limit'
+  $$values (false, 26214400::bigint)$$,
+  'migrations provision the private uploads bucket with the 25 MiB limit'
 );
 
 select results_eq(
