@@ -27,7 +27,7 @@ file_size_limit = "50MiB"
 
 [storage.buckets.uploads]
 public = false
-file_size_limit = "5MiB"
+file_size_limit = "25MiB"
 
 [auth]
 enabled = true

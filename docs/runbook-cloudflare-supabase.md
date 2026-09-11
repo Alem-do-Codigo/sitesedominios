@@ -119,7 +119,7 @@ Issues propostas para acompanhamento (não criadas): **Recuperar definições gl
 - `Failed to send a request to the Edge Function`: confirmar no separador Network se a função devolve `sb-error-code: NOT_FOUND`; nesse caso, validar o Environment `production`, o secret `SUPABASE_ACCESS_TOKEN` e executar **Deploy Supabase functions**.
 - Cron não autorizado: confirmar a secret nomeada `cron`, `SUPABASE_SECRET_KEYS` e o Vault `edge_cron_key`.
 - `pending_dns`: confirmar no registrador os nameservers indicados e aguardar propagação.
-- Publicação rejeitada: confirmar os limites de 500 ficheiros, 5 MiB por ficheiro e 50 MiB total.
+- Publicação rejeitada: confirmar os limites de 500 ficheiros, 25 MiB por ficheiro e 50 MiB total.
 - Formulário rejeitado: confirmar domínio activo/origem, schema, tamanho máximo de 64 KiB e rate limit.
 - Antes de activar formulários públicos, testar a função no Supabase alojado: alterar manualmente `cf-connecting-ip` não pode evitar o limite de 10 pedidos em dez minutos. Se conseguir, manter os formulários desactivados até a plataforma fornecer um endereço de origem confiável; a função ignora `x-forwarded-for` enviado pelo cliente.
 
@@ -130,3 +130,47 @@ Issues propostas para acompanhamento (não criadas): **Recuperar definições gl
 - Editar perfis de terceiros apenas por `admin-users`; o acesso autenticado direto fica limitado ao próprio perfil.
 - Usar a recuperação de password do painel, que redirecciona para `/update-password`.
 - Não apagar clientes directamente na Auth. A remoção só pode ser adicionada quando limpar primeiro Cloudflare Pages e o prefixo do projecto no Storage de forma idempotente; a Zone Cloudflare não deve ser apagada sem prova de que pertence exclusivamente ao Blokix.
+
+## 9. Disponibilizar vídeos
+
+Disponibilizar as Edge Functions com o limite de 25 MiB, aplicar a migration `20260911112030_update_uploads_file_size_limit.sql` do bucket `uploads` e só depois disponibilizar o painel que permite ficheiros maiores. Usar os workflows existentes e autorização explícita para cada passo remoto. O bucket permanece privado; não alterar as permissões nem o limite global de Storage para executar esta entrega.
+
+O limite de 50 MiB no publicador é o total de cada site gerado, incluindo HTML e todo o manifesto de media, mesmo ficheiros que não estejam referenciados numa página. O limite global de Storage é por ficheiro e não representa esse total. URLs externas de vídeo e embeds não entram no manifesto nem são copiados para a Cloudflare.
+
+Na validação local, aplicar as migrations pendentes com `npx supabase migration up --local`, executar lint SQL e os testes pgTAP. Confirmar `uploads` privado e `file_size_limit = 26214400`. Não usar reset nem editar migrations anteriores. Executar também os testes de limites do publicador, incluindo 25 MiB, 25 MiB + 1 byte e 50 MiB total; medir o pipeline com uma publicação próxima do limite antes de disponibilizar o aumento.
+
+Medição local em 2026-09-11, com Deno e transporte Cloudflare simulado: um ficheiro de 25 MiB atingiu cerca de 95,7 MiB de RSS; 50 MiB no total (1 MiB gerado e media de 25 + 24 MiB) atingiram 121,0 MiB. O teste percorre downloads, hashes e codificação HTTP, cria um `Request` e consome o corpo por blocos, sem serviços externos. Os hashes BLAKE3 e SHA-256 são incrementais e mantêm os resultados anteriores. O JSON do upload também usa streaming; a base64 usa `Uint8Array.toBase64()` quando disponível e um fallback por blocos. Estes valores medem o processo local, não o isolamento das Edge Functions alojadas: confirmar uma publicação representativa no ambiente alojado antes de disponibilizar uploads maiores no painel, respeitando os [limites da plataforma](https://supabase.com/docs/guides/functions/limits).
+
+Para reproduzir a medição sem publicar, executar separadamente `deno run --node-modules-dir=none supabase/functions/tests/publication-memory.bench.js 25` e o mesmo comando com `50`. Os vetores de hash são verificados por `deno test --node-modules-dir=none supabase/functions/tests/publication.deno.test.js`; os restantes testes Edge continuam em `npm run test:edge`.
+
+Com o Vite e as credenciais fictícias da secção 4, executar os dois cenários com Node e Playwright. O cenário de reprodução usa um pequeno WebM gerado localmente e descodificado pelo Chrome; Auth, dados, YouTube e Vimeo são simulados. Não publica nem comprova permissões de incorporação de vídeos reais. O `playwright-cli run-code` não disponibiliza o `Buffer` necessário à fixture binária; usar o runner abaixo, com Chrome instalado. A ferramenta fica em `output/playwright`, sem alterar as dependências da aplicação.
+
+```powershell
+npm install --prefix output/playwright --no-save --package-lock=false playwright
+$env:PLAYWRIGHT_PACKAGE = Join-Path (Get-Location) 'output/playwright/node_modules/playwright'
+@'
+const { readFile } = require('node:fs/promises');
+const { chromium } = require(process.env.PLAYWRIGHT_PACKAGE);
+(async () => {
+  for (const file of ['tests/video-editor.browser.mjs', 'tests/video-playback.browser.mjs']) {
+    const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+    try {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(15000);
+      await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
+      await page.route('https://unpkg.com/**', r => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await page.goto('http://127.0.0.1:5174', { waitUntil: 'domcontentloaded' });
+      const run = new Function(`return (${await readFile(file, 'utf8')}\n)`)();
+      console.log(file, await run(page));
+    } finally { await browser.close(); }
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
+'@ | node
+Remove-Item Env:PLAYWRIGHT_PACKAGE
+```
+
+As capturas ficam em `output/playwright`. Os cenários cobrem fontes, gravação/reabertura, autoplay ligado/desligado, pausa, vários players, desktop/mobile, fallback do Hero, movimento reduzido e botões sobre o fundo. Confirmar também a incorporação com vídeos autorizados dos fornecedores antes da entrega remota.
+
+No YouTube, o proprietário tem de permitir incorporação. A [IFrame API oficial](https://developers.google.com/youtube/iframe_api_reference) aplica `mute()` antes do autoplay. No Vimeo, os domínios autorizados devem incluir o domínio público usado pela landing page; para vídeos não listados, conservar o hash do link. São usados os [parâmetros documentados do Vimeo](https://help.vimeo.com/hc/en-us/articles/12426260232977-About-Player-Parameters), mantendo os controlos do fornecedor visíveis. Na prévia HTML isolada, um erro de identificação/origem do YouTube deve encaminhar para a prévia normal da página, preservando o sandbox. Na Cloudflare, verificar a reprodução num site de teste apenas quando a publicação estiver autorizada; o limite por ficheiro segue os [25 MiB de Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/#file-size).
+
+Para retirar a funcionalidade, reverter a interface e republicar apenas quando autorizado. Conservar as fontes guardadas e o limite de 25 MiB enquanto existirem ficheiros maiores; reduzir novamente o limite sem os inventariar pode impedir publicações. Sites já publicados conservam os assets e players até à republicação ou rollback do deployment.

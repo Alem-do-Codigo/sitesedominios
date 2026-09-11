@@ -66,6 +66,7 @@ import PublishOverlay from "../components/PublishOverlay";
 import RichTextEditor from "../components/RichTextEditor";
 import { normalizeProjectSettings } from "../utils/projectSettings";
 import { sanitizeLegalHtml } from "../utils/sanitizePanelHtml";
+import { parseVideoSource, VIDEO_MIME_TYPES } from "../utils/video";
 
 // ==================== SECTION TEMPLATES ====================
 const SECTION_TEMPLATES = {
@@ -182,6 +183,8 @@ const SECTION_TEMPLATES = {
     },
     defaultStyle: {
       backgroundType: "solid",
+      backgroundVideoUrl: "",
+      backgroundVideoAutoplay: true,
       backgroundColor: "#ffffff",
       gradientColors: ["#ffffff", "#f1f5f9"],
       gradientDirection: "135deg",
@@ -579,6 +582,27 @@ const SECTION_TEMPLATES = {
       contentAlign: "left",
     },
   },
+  video: {
+    label: "Vídeo",
+    icon: "Video",
+    defaultData: {
+      videoUrl: "",
+      autoplay: false,
+      loop: false,
+      muted: false,
+      controls: true,
+    },
+    defaultStyle: {
+      backgroundType: "solid",
+      backgroundColor: "#ffffff",
+      paddingTop: "40px",
+      paddingRight: "48px",
+      paddingBottom: "40px",
+      paddingLeft: "48px",
+      layout: "boxed",
+      maxWidth: 1140,
+    },
+  },
   article: {
     label: "Artigo",
     icon: "BookOpen",
@@ -688,7 +712,7 @@ const SECTION_TEMPLATES = {
 };
 
 // ==================== TOGGLE COMPONENT ====================
-const Toggle = ({ label, checked, onChange }) => (
+const Toggle = ({ label, checked, onChange, disabled = false }) => (
   <div
     style={{
       display: "flex",
@@ -704,6 +728,11 @@ const Toggle = ({ label, checked, onChange }) => (
       </span>
     )}
     <button
+      type="button"
+      role="switch"
+      aria-label={label}
+      aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       style={{
         width: "36px",
@@ -712,7 +741,8 @@ const Toggle = ({ label, checked, onChange }) => (
         borderRadius: "50px",
         background: checked ? "var(--primary-color)" : "var(--editor-bg-primary)",
         position: "relative",
-        cursor: "pointer",
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? 0.6 : 1,
         border: "1px solid var(--editor-border)",
         transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
         padding: 0,
@@ -735,6 +765,78 @@ const Toggle = ({ label, checked, onChange }) => (
     </button>
   </div>
 );
+
+const HeroBackgroundVideoEditor = ({ section, projectId, getValue, updateStyle, openMediaPicker, closeMediaPicker }) => {
+  const videoUrl = getValue(section.style, "backgroundVideoUrl");
+  const fallback = getValue(section.style, "backgroundImage");
+  const [sourceError, setSourceError] = useState("");
+  const removeVideo = () => {
+    updateStyle(section.id, "backgroundVideoUrl", "");
+    updateStyle(section.id, "backgroundType", fallback ? "image" : "solid");
+  };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+      <label htmlFor={`hero-video-source-${section.id}`} style={{ fontSize: "11px", fontWeight: "700", color: "var(--editor-text-secondary)" }}>
+        URL direta do vídeo de fundo
+      </label>
+      <input
+        key={videoUrl}
+        id={`hero-video-source-${section.id}`}
+        type="text"
+        defaultValue={videoUrl || ""}
+        placeholder="https://…/video.mp4"
+        onBlur={(event) => {
+          const value = event.target.value.trim();
+          if (!value) return removeVideo();
+          const source = parseVideoSource(value, { projectId, fileOnly: true });
+          if (!source) return setSourceError("O Hero aceita apenas ficheiros de vídeo HTTPS, não YouTube ou Vimeo.");
+          setSourceError("");
+          updateStyle(section.id, "backgroundVideoUrl", source.url);
+        }}
+        style={{ width: "100%", padding: "9px", border: "1px solid var(--editor-border)", borderRadius: "5px", background: "var(--editor-bg-primary)", color: "var(--editor-text-main)" }}
+      />
+      {sourceError && <span role="alert" style={{ fontSize: "11px", color: "#ef4444" }}>{sourceError}</span>}
+      <button
+        type="button"
+        onClick={() => openMediaPicker((url) => {
+          updateStyle(section.id, "backgroundVideoUrl", url);
+          closeMediaPicker(false);
+        }, VIDEO_MIME_TYPES)}
+        style={{ width: "100%", padding: "10px", border: "none", borderRadius: "5px", background: "var(--primary-color)", color: "white", cursor: "pointer", fontWeight: "700" }}
+      >
+        {videoUrl ? "Substituir vídeo de fundo" : "Escolher vídeo de fundo"}
+      </button>
+      {videoUrl && (
+        <button type="button" onClick={removeVideo} style={{ padding: "8px", border: "1px solid #ef4444", borderRadius: "5px", background: "transparent", color: "#ef4444", cursor: "pointer" }}>
+          Remover vídeo de fundo
+        </button>
+      )}
+      <span style={{ fontSize: "11px", color: "var(--editor-text-secondary)", overflowWrap: "anywhere" }}>
+        {videoUrl || "Nenhum vídeo selecionado."}
+      </span>
+      <div style={{ borderTop: "1px solid var(--editor-border)", paddingTop: "10px" }}>
+        <label style={{ display: "block", fontSize: "11px", fontWeight: "700", color: fallback ? "var(--editor-text-secondary)" : "#ef4444", marginBottom: "8px" }}>
+          Imagem alternativa (obrigatória)
+        </label>
+        <button
+          type="button"
+          onClick={() => openMediaPicker((url) => {
+            updateStyle(section.id, "backgroundImage", url);
+            closeMediaPicker(false);
+          })}
+          style={{ width: "100%", padding: "9px", border: "1px solid var(--editor-border)", borderRadius: "5px", background: "var(--editor-bg-primary)", color: "var(--editor-text-main)", cursor: "pointer" }}
+        >
+          {fallback ? "Substituir imagem alternativa" : "Escolher imagem alternativa"}
+        </button>
+      </div>
+      <Toggle
+        label="Reprodução automática do fundo"
+        checked={getValue(section.style, "backgroundVideoAutoplay") !== false}
+        onChange={(value) => updateStyle(section.id, "backgroundVideoAutoplay", value)}
+      />
+    </div>
+  );
+};
 
 // ==================== LEGAL DOC SELECTOR ====================
 // Sub-seletor mostrado quando "Ação ao clicar" = "Documentos Legais" — usado nos 3 lugares
@@ -2299,6 +2401,7 @@ const CardEditModal = ({
 // ==================== SECTION STYLE MODAL ====================
 const SectionStyleModal = ({
   s,
+  projectId,
   onClose,
   updateSectionStyle,
   updateGradientColor,
@@ -2541,7 +2644,7 @@ const SectionStyleModal = ({
                     borderRadius: "5px",
                   }}
                 >
-                  {["solid", "gradient", "image"].map((type) => {
+                  {["solid", "gradient", "image", ...(s.type === "header" ? ["video"] : [])].map((type) => {
                     const currentType =
                       getResponsiveValue(s.style, "backgroundType") || "solid";
                     const isActive = currentType === type;
@@ -2569,7 +2672,9 @@ const SectionStyleModal = ({
                           ? "Sólido"
                           : type === "gradient"
                             ? "Gradiente"
-                            : "Imagem"}
+                            : type === "image"
+                              ? "Imagem"
+                              : "Vídeo"}
                       </button>
                     );
                   })}
@@ -2891,6 +2996,16 @@ const SectionStyleModal = ({
                     </div>
                   </div>
                 )}
+                {s.type === "header" && getResponsiveValue(s.style, "backgroundType") === "video" && (
+                  <HeroBackgroundVideoEditor
+                    section={s}
+                    projectId={projectId}
+                    getValue={getResponsiveValue}
+                    updateStyle={updateSectionStyle}
+                    openMediaPicker={openMediaPicker}
+                    closeMediaPicker={setShowMediaPicker}
+                  />
+                )}
               </div>
             </div>
           )}
@@ -3146,6 +3261,9 @@ const getElementFromDataType = (dataType, section) => {
         }
         return null;
     }
+    if (dataType === 'video') {
+        return section.type === 'video' ? { type: 'media', key: 'videoUrl', label: 'Vídeo' } : null;
+    }
     if (dataType === 'form-select') {
         return { type: 'form', key: 'formId', label: 'Formulário' };
     }
@@ -3266,6 +3384,7 @@ const SectionBuilder = () => {
   const [showAddPanel, setShowAddPanel] = useState(false);
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [mediaCallback, setMediaCallback] = useState(null);
+  const [mediaMimeTypes, setMediaMimeTypes] = useState(null);
 
   // Icon Picker state
   const [showIconPicker, setShowIconPicker] = useState(false);
@@ -3915,6 +4034,26 @@ const SectionBuilder = () => {
 
   // Save with Timeout and Network Check
   const handleSave = async () => {
+    for (const section of sections) {
+      if (section.type === "video" && section.data.videoUrl && !parseVideoSource(section.data.videoUrl, { projectId })) {
+        showNotification("Fonte de vídeo inválida.", "error");
+        return false;
+      }
+      if (section.type === "header") {
+        for (const style of [section.style, section.style?.mobile && { ...section.style, ...section.style.mobile }].filter(Boolean)) {
+          if (style?.backgroundType !== "video") continue;
+          if (!style.backgroundImage) {
+            showNotification("O vídeo de fundo do Hero precisa de uma imagem alternativa.", "error");
+            return false;
+          }
+          if (!parseVideoSource(style.backgroundVideoUrl, { projectId, fileOnly: true })) {
+            showNotification("Fonte de vídeo inválida para o fundo do Hero.", "error");
+            return false;
+          }
+        }
+      }
+    }
+
     // 1. Verificação básica de rede
     if (!navigator.onLine) {
       showNotification("⚠️ Você parece estar offline. Verifique sua conexão com a internet e tente salvar novamente.", "error");
@@ -4635,8 +4774,9 @@ const SectionBuilder = () => {
   };
 
   // Open media picker
-  const openMediaPicker = (callback) => {
+  const openMediaPicker = (callback, acceptedMimeTypes = null) => {
     setMediaCallback(() => callback);
+    setMediaMimeTypes(acceptedMimeTypes);
     setShowMediaPicker(true);
   };
 
@@ -4959,7 +5099,7 @@ const SectionBuilder = () => {
         </div>
       );
 
-    if (selectedElement) {
+    if (selectedElement && !(s.type === "video" && selectedElement.key === "videoUrl")) {
       return (
         <div
           style={{ display: "flex", flexDirection: "column", height: "100%" }}
@@ -5201,6 +5341,58 @@ const SectionBuilder = () => {
           onChange={(v) => updateSectionStyle(s.id, "anchor", v)}
         />
       </div>
+
+      {s.type === "video" && (() => {
+        const source = parseVideoSource(s.data.videoUrl, { projectId });
+        const embedded = source?.type === "youtube" || source?.type === "vimeo";
+        return (
+          <div style={{ background: "var(--editor-bg-secondary)", padding: "16px", borderRadius: "5px", border: "1px solid var(--editor-border)" }}>
+            <label style={sectionLabelStyle}>Fonte do vídeo</label>
+            <label htmlFor={`video-source-${s.id}`} style={{ display: "block", fontSize: "11px", color: "var(--editor-text-secondary)", marginBottom: "6px" }}>
+              URL ou ficheiro de vídeo
+            </label>
+            <input
+              key={s.data.videoUrl}
+              id={`video-source-${s.id}`}
+              type="text"
+              defaultValue={s.data.videoUrl || ""}
+              placeholder="https://… ou ficheiro da galeria"
+              onBlur={(e) => {
+                const value = e.target.value.trim();
+                const parsed = value && parseVideoSource(value, { projectId });
+                if (value && !parsed) return showNotification("Fonte de vídeo inválida.", "error");
+                updateSectionData(s.id, "videoUrl", parsed?.url || "");
+              }}
+              style={{ width: "100%", padding: "10px 12px", fontSize: "12px", border: "1px solid var(--editor-border)", borderRadius: "5px", background: "var(--editor-bg-primary)", color: "var(--editor-text-main)" }}
+            />
+            <div style={{ display: "flex", gap: "8px", margin: "10px 0 16px" }}>
+              <button
+                type="button"
+                onClick={() => openMediaPicker((url) => {
+                  updateSectionData(s.id, "videoUrl", url);
+                  setShowMediaPicker(false);
+                }, VIDEO_MIME_TYPES)}
+                style={{ flex: 1, padding: "9px", border: "none", borderRadius: "5px", background: "var(--primary-color)", color: "white", cursor: "pointer", fontWeight: "700" }}
+              >
+                Escolher vídeo
+              </button>
+              {s.data.videoUrl && (
+                <button type="button" onClick={() => updateSectionData(s.id, "videoUrl", "")} style={{ padding: "9px 12px", border: "1px solid #ef4444", borderRadius: "5px", background: "transparent", color: "#ef4444", cursor: "pointer" }}>
+                  Remover
+                </button>
+              )}
+            </div>
+            <Toggle label="Reprodução automática" checked={s.data.autoplay || false} onChange={(value) => {
+              updateSectionData(s.id, "autoplay", value);
+              if (value) updateSectionData(s.id, "muted", true);
+            }} />
+            <Toggle label="Repetir" checked={s.data.loop || false} onChange={(value) => updateSectionData(s.id, "loop", value)} />
+            <Toggle label="Sem som" checked={s.data.autoplay || s.data.muted || false} disabled={s.data.autoplay} onChange={(value) => updateSectionData(s.id, "muted", value)} />
+            <Toggle label="Controlos visíveis" checked={embedded ? true : s.data.controls !== false} disabled={embedded} onChange={(value) => updateSectionData(s.id, "controls", value)} />
+            {embedded && <p style={{ margin: 0, fontSize: "11px", color: "var(--editor-text-secondary)" }}>Os controlos são sempre visíveis em YouTube e Vimeo.</p>}
+          </div>
+        );
+      })()}
 
       {/* Clonar/Excluir/Salvar como Seção Global saíram daqui — agora vivem só no
           menu de contexto (botão direito na seção), pra padronizar essas ações em
@@ -5589,7 +5781,7 @@ const SectionBuilder = () => {
             borderRadius: "5px",
           }}
         >
-          {["solid", "gradient", "image"].map((type) => {
+          {["solid", "gradient", "image", ...(s.type === "header" ? ["video"] : [])].map((type) => {
             const currentType =
               getResponsiveValue(s.style, "backgroundType") || "solid";
             const isActive = currentType === type;
@@ -5613,7 +5805,9 @@ const SectionBuilder = () => {
                   ? "Sólido"
                   : type === "gradient"
                     ? "Gradiente"
-                    : "Imagem"}
+                    : type === "image"
+                      ? "Imagem"
+                      : "Vídeo"}
               </button>
             );
           })}
@@ -5905,6 +6099,16 @@ const SectionBuilder = () => {
               </div>
             )}
           </div>
+        )}
+        {s.type === "header" && getResponsiveValue(s.style, "backgroundType") === "video" && (
+          <HeroBackgroundVideoEditor
+            section={s}
+            projectId={projectId}
+            getValue={getResponsiveValue}
+            updateStyle={updateSectionStyle}
+            openMediaPicker={openMediaPicker}
+            closeMediaPicker={setShowMediaPicker}
+          />
         )}
       </div>
 
@@ -12260,6 +12464,8 @@ const SectionBuilder = () => {
                             });
                           }
                         }
+                      } else if (s.type === "video") {
+                        treeElements.push({ type: "media", label: "Vídeo", key: "videoUrl" });
                       } else {
                         if (s.data.miniTitle !== undefined)
                           treeElements.push({
@@ -14203,6 +14409,8 @@ const SectionBuilder = () => {
       {/* Media Picker Modal */}
       {showMediaPicker && (
         <div
+          role="dialog"
+          aria-label={mediaMimeTypes ? "Escolher vídeo" : "Escolher imagem"}
           style={{
             position: "fixed",
             inset: 0,
@@ -14249,16 +14457,20 @@ const SectionBuilder = () => {
                   gap: "8px",
                 }}
               >
-                <ImageIcon
+                {mediaMimeTypes ? <LucideIcons.Video
                   style={{ width: 18, height: 18, color: "#8b5cf6" }}
-                />
-                Escolher Imagem
+                /> : <ImageIcon
+                  style={{ width: 18, height: 18, color: "#8b5cf6" }}
+                />}
+                {mediaMimeTypes ? "Escolher Vídeo" : "Escolher Imagem"}
               </h3>
               <button
                 onClick={() => {
                   setShowMediaPicker(false);
                   setMediaCallback(null);
+                  setMediaMimeTypes(null);
                 }}
+                aria-label="Fechar galeria"
                 style={{
                   color: "var(--editor-text-secondary)",
                   background: "none",
@@ -14278,6 +14490,7 @@ const SectionBuilder = () => {
                 selectMode={true}
                 mediaMetadata={mediaMetadata}
                 onMetadataChange={setMediaMetadata}
+                acceptedMimeTypes={mediaMimeTypes || undefined}
               />
             </div>
           </div>
@@ -14815,6 +15028,7 @@ const SectionBuilder = () => {
       {/* Floating Notification Toast */}
       {notification && (
         <div
+          role={notification.type === "success" ? "status" : "alert"}
           style={{
             position: "fixed",
             top: "24px",

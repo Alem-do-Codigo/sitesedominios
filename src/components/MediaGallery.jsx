@@ -3,7 +3,7 @@ import { api } from '../lib/api';
 import { UploadCloud, Image as ImageIcon, X, Video } from 'lucide-react';
 import ConfirmationModal from './ConfirmationModal';
 import LoadingSpinner from './LoadingSpinner';
-import { durableMediaPath, registerMediaPreview } from '../utils/mediaRefs';
+import { durableMediaPath, registerMediaPreview, validateMediaUploads } from '../utils/mediaRefs';
 
 const MediaGallery = ({ 
     projectId, 
@@ -23,6 +23,7 @@ const MediaGallery = ({
     const setMediaMetadata = externalSetMetadata || setLocalMetadata;
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
+    const [uploadError, setUploadError] = useState('');
     const currentFolder = initialFolder;
     const [confirmation, setConfirmation] = useState({ isOpen: false, fileName: null });
     const [deleting, setDeleting] = useState(false);
@@ -134,6 +135,8 @@ const MediaGallery = ({
             const files = Array.from(event.target.files || []);
             if (files.length === 0) return;
 
+            setUploadError('');
+            validateMediaUploads(files, acceptedMimeTypes);
             setUploading(true);
             const { data: authData, error: authError } = await api.auth.getUser();
             if (authError || !authData.user) throw authError || new Error('Sessão inválida.');
@@ -175,7 +178,7 @@ const MediaGallery = ({
             await fetchImages(true);
         } catch (error) {
             console.error('Detailed upload error:', error);
-            alert('Erro ao fazer upload: ' + (error.error_description || error.message || 'Verifique o console para mais detalhes.'));
+            setUploadError(error.error_description || error.message || 'Não foi possível fazer o upload.');
         } finally {
             setUploading(false);
             if (fileInputRef.current) fileInputRef.current.value = '';
@@ -224,6 +227,7 @@ const MediaGallery = ({
     };
 
     const getImageUrl = (fileName) => images.find(image => image.name === fileName)?.previewUrl || '';
+    const videoOnly = acceptedMimeTypes?.every(type => type.startsWith('video/'));
 
     if (loading && !images.length) {
         return (
@@ -235,6 +239,7 @@ const MediaGallery = ({
 
     return (
         <div className="w-full">
+            {uploadError && <p role="alert" className="mb-4 text-sm text-red-600">{uploadError}</p>}
             <header className="mb-6">
                 <div className="flex justify-between items-center mb-4">
                     <div />
@@ -255,8 +260,11 @@ const MediaGallery = ({
                             className="flex items-center gap-2 px-4 py-2 bg-[#1b98e0] text-white rounded-[5px] hover:bg-[#1683c2] transition-all font-medium disabled:opacity-70 text-sm"
                         >
                             {uploading ? <LoadingSpinner size="sm" /> : <UploadCloud className="w-4 h-4" />}
-                            {uploading ? 'Enviando...' : 'Upload de Imagem'}
+                            {uploading ? 'A enviar...' : videoOnly ? 'Upload de vídeo' : 'Upload de imagem'}
                         </button>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {videoOnly ? 'MP4, WebM ou Ogg · Até 25 MiB por ficheiro.' : 'Até 25 MiB por ficheiro.'}
+                        </p>
                     </div>
                 </div>
 
@@ -265,10 +273,10 @@ const MediaGallery = ({
             {images.length === 0 ? (
                 <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-[5px] p-12 text-center bg-slate-50 dark:bg-slate-900/50">
                     <div className="bg-white dark:bg-slate-800 p-4 rounded-full inline-flex mb-4 shadow-sm">
-                        <ImageIcon className="w-8 h-8 text-slate-400 dark:text-slate-500" />
+                        {videoOnly ? <Video className="w-8 h-8 text-slate-400 dark:text-slate-500" /> : <ImageIcon className="w-8 h-8 text-slate-400 dark:text-slate-500" />}
                     </div>
                     <h3 className="text-slate-700 dark:text-slate-300 font-medium mb-1">Pasta Vazia</h3>
-                    <p className="text-slate-500 dark:text-slate-400 text-sm mb-4">Nenhuma imagem nesta pasta.</p>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm mb-4">Nenhum {videoOnly ? 'vídeo' : 'ficheiro'} nesta pasta.</p>
                     <button
                         onClick={() => fileInputRef.current?.click()}
                         className="text-blue-600 font-medium text-sm hover:underline"

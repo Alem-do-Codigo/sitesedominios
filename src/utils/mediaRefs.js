@@ -5,6 +5,15 @@ export const durableMediaPath = (projectId, filePath) => {
 
 export const isTemporaryPreviewUrl = (value) => /^https?:\/\/[^/]+\/storage\/v1\/object\/sign\//.test(String(value || ''));
 
+export const validateMediaUploads = (files, acceptedMimeTypes) => {
+    for (const file of files) {
+        if (file.size > 26214400) throw new Error(`${file.name}: o limite é 25 MiB.`);
+        if (acceptedMimeTypes?.length && !acceptedMimeTypes.includes(String(file.type || '').toLowerCase())) {
+            throw new Error(`${file.name}: tipo não permitido.`);
+        }
+    }
+};
+
 const previews = new Map();
 
 export const registerMediaPreview = (filePath, signedUrl) => {

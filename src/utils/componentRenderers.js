@@ -1,5 +1,6 @@
 import { normalizeBankName, getFilenameFromUrl } from './urlUtils.js';
 import { resolveFontTokens } from './fontList.js';
+import { getVideoEmbedUrl, parseVideoSource } from './video.js';
 
 const getImageSeoAttributes = (url, mediaMetadata, altFallback = '') => {
     if (!url) return '';
@@ -11,6 +12,7 @@ const getImageSeoAttributes = (url, mediaMetadata, altFallback = '') => {
 };
 
 const escAttr = (str) => String(str ?? '').replace(/"/g, '&quot;');
+const escVideoAttr = (str) => String(str ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 // Renders a picked form (context.forms + data.formId) into a real static <form>
 // plus a vanilla-JS submit handler that POSTs to the public submit-form function —
@@ -251,6 +253,8 @@ const renderContactFormFields = (form, context, sectionUid, style = {}) => {
 export const renderComponentHtml = (section, context = {}) => {
     if (!section || !section.type) return '';
     const { type, data = {}, style = {}, id } = section;
+    const videoSource = type === 'video' ? parseVideoSource(data.videoUrl, { projectId: context.projectId }) : null;
+    if (type === 'video' && !videoSource) return '';
 
     const isFullWidthNeeded = ['top_bar', 'navbar', 'header_group', 'footer_group', 'custom_footer'].includes(type);
     // Scroll-reveal goes on the inner content wrapper, never on the section's own
@@ -360,6 +364,7 @@ export const renderComponentHtml = (section, context = {}) => {
 
         Object.entries(style.mobile || {}).forEach(([key, value]) => {
             if (value === undefined || value === null || value === '') return;
+            if (style.backgroundType === 'video' && ['backgroundType', 'backgroundVideoUrl', 'backgroundVideoAutoplay', 'backgroundImage'].includes(key)) return;
             const cssProp = mapProp(key);
             // "Primary"/"Secondary" são tokens que representam as fontes de marca do
             // projeto — precisam virar o nome real da fonte aqui, senão o navegador
@@ -521,7 +526,7 @@ export const renderComponentHtml = (section, context = {}) => {
             }
             return base;
         }
-        if (st.backgroundType === 'image' && st.backgroundImage) {
+        if ((st.backgroundType === 'image' || st.backgroundType === 'video') && st.backgroundImage) {
             return `background-image: url('${normalizeImageUrl(st.backgroundImage)}'); background-size: cover; background-position: center; background-attachment: ${st.backgroundAttachment || 'scroll'};`;
         }
         return `background-color: ${st.backgroundColor || '#ffffff'};`;
@@ -591,13 +596,28 @@ export const renderComponentHtml = (section, context = {}) => {
         ` : `<div style="text-align: ${mtAlign}; width: 100%;"><span data-type="mini-title" style="${mtStyle.replace(/;;$/, ';')}">${String(data.miniTitle).replace(/\n/g, '<br/>')}</span></div>`
     ) : '';
     
-    const overlayHtml = (style.backgroundType === 'image' && style.overlayOpacity > 0)
+    const overlayHtml = ((style.backgroundType === 'image' || style.backgroundType === 'video') && style.overlayOpacity > 0)
         ? `<div style="position: absolute; inset: 0; background-color: ${style.overlayColor || '#000000'}; opacity: ${style.overlayOpacity}; pointer-events: none; z-index: 1;"></div>`
         : '';
 
     let innerHtml = '';
 
-    if (type === 'header_group' || type === 'footer_group') {
+    if (type === 'video') {
+        const autoplay = data.autoplay === true;
+        const loop = data.loop === true;
+        const controls = data.controls !== false;
+        const sourceUrl = videoSource.type === 'file'
+            ? normalizeImageUrl(videoSource.url)
+            : getVideoEmbedUrl(videoSource, { autoplay, loop, muted: data.muted === true, origin: context.origin });
+        const originUrl = videoSource.type === 'file' ? sourceUrl : videoSource.url;
+        const errorHtml = `<p data-blx-video-error hidden style="margin:12px 0 0; text-align:center; color:#b91c1c;"><span>Não foi possível reproduzir o vídeo. </span><a href="${escVideoAttr(originUrl)}" target="_blank" rel="noopener noreferrer">Abrir vídeo na origem</a></p>`;
+        if (videoSource.type === 'file') {
+            innerHtml = `<div data-type="video" data-blx-video="file" data-autoplay="${autoplay ? '1' : '0'}" data-muted="${data.muted ? '1' : '0'}" style="width:100%;"><video src="${escVideoAttr(sourceUrl)}" ${controls ? 'controls' : ''} ${autoplay ? 'autoplay muted' : data.muted ? 'muted' : ''} ${loop ? 'loop' : ''} playsinline style="display:block; width:100%; height:auto; border-radius:${parseInt(style.videoRadius ?? style.borderRadius) || 0}px;"></video>${controls ? '' : `<button type="button" class="blx-video-toggle" data-blx-video-toggle aria-label="${autoplay ? 'Pausar' : 'Reproduzir'} vídeo">${autoplay ? 'Pausar' : 'Reproduzir'}</button>`}${errorHtml}</div>`;
+        } else {
+            innerHtml = `<div data-type="video" data-blx-video="${videoSource.type}" data-autoplay="${autoplay ? '1' : '0'}" data-muted="${data.muted ? '1' : '0'}" style="width:100%;"><div style="position:relative; width:100%; aspect-ratio:16/9;"><iframe src="${escVideoAttr(sourceUrl)}" title="Vídeo" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen style="position:absolute; inset:0; width:100%; height:100%; border:0;"></iframe></div>${errorHtml}</div>`;
+        }
+    }
+    else if (type === 'header_group' || type === 'footer_group') {
         const templateId = data.templateId;
         const allTemplates = context.templates || [];
         const template = allTemplates.find(t => String(t.id) === String(templateId));
@@ -1315,7 +1335,34 @@ export const renderComponentHtml = (section, context = {}) => {
             innerHtml = `<div style="display: flex; flex-direction: ${isCentered ? 'column' : 'row'}; align-items: center; justify-content: ${isCentered ? 'center' : (alignment === 'right' ? 'flex-end' : 'flex-start')}; gap: 48px; flex-wrap: wrap;">${reversed ? txtHtml + imgHtml : imgHtml + txtHtml}</div>`;
         }
         const wrapperTag = isContactForm ? 'section' : 'header';
-        return `${responsiveStyleTag}<${wrapperTag} id="${style.anchor || id}" class="${visibilityClass}" style="${bgStyle} overflow: hidden; color: ${textColor}; position: relative; width: 100%; ${spacing}">${overlayHtml}<div${animateAttr} style="max-width: ${containerMaxWidth}; margin: 0 auto; width: 100%; position: relative; z-index: 10;">${innerHtml}</div></${wrapperTag}>`;
+        const heroSource = !isContactForm && style.backgroundType === 'video' && style.backgroundImage
+            ? parseVideoSource(style.backgroundVideoUrl, { projectId: context.projectId, fileOnly: true })
+            : null;
+        const heroSourceUrl = heroSource ? normalizeImageUrl(heroSource.url) : '';
+        const mobileStyle = style.mobile || {};
+        const mobileBackgroundType = mobileStyle.backgroundType || style.backgroundType;
+        const mobileFallback = mobileStyle.backgroundImage || style.backgroundImage;
+        const mobileHeroSource = mobileBackgroundType === 'video' && mobileFallback
+            ? parseVideoSource(mobileStyle.backgroundVideoUrl || style.backgroundVideoUrl, { projectId: context.projectId, fileOnly: true })
+            : null;
+        const mobileHeroSourceUrl = mobileHeroSource ? normalizeImageUrl(mobileHeroSource.url) : '';
+        const mobileAutoplay = mobileStyle.backgroundVideoAutoplay ?? style.backgroundVideoAutoplay;
+        const hasHeroVideo = heroSource || mobileHeroSource;
+        const heroSources = heroSource && mobileHeroSource
+            ? (mobileHeroSourceUrl === heroSourceUrl
+                ? `<source src="${escVideoAttr(heroSourceUrl)}">`
+                : `<source media="(max-width: 768px)" src="${escVideoAttr(mobileHeroSourceUrl)}"><source media="(min-width: 769px)" src="${escVideoAttr(heroSourceUrl)}">`)
+            : heroSource
+                ? `<source media="(min-width: 769px)" src="${escVideoAttr(heroSourceUrl)}">`
+                : `<source media="(max-width: 768px)" src="${escVideoAttr(mobileHeroSourceUrl)}">`;
+        const heroVisibilityRules = `${heroSource ? '' : `@media (min-width: 769px) { [data-blx-hero-video="${sectionUid}"], [data-blx-hero-fallback="${sectionUid}"] { display:none !important; } }`}${mobileHeroSource ? '' : `@media (max-width: 768px) { [data-blx-hero-video="${sectionUid}"], [data-blx-hero-fallback="${sectionUid}"] { display:none !important; } }`}`;
+        const heroVisibilityCss = heroVisibilityRules ? `<style>${heroVisibilityRules}</style>` : '';
+        const heroMobileCss = hasHeroVideo && mobileStyle.backgroundImage ? `<style>@media (max-width: 768px) { [data-blx-hero-fallback="${sectionUid}"] { background-image: url('${escVideoAttr(normalizeImageUrl(mobileFallback))}') !important; } }</style>` : '';
+        const desktopFallback = style.backgroundImage || mobileFallback;
+        const heroFallback = hasHeroVideo ? `<div data-blx-hero-fallback="${sectionUid}" style="position:absolute; inset:0; background-image:url('${escVideoAttr(normalizeImageUrl(desktopFallback))}'); background-size:cover; background-position:center;"></div>` : '';
+        const originUrl = heroSourceUrl || mobileHeroSourceUrl;
+        const heroVideo = hasHeroVideo ? `<div data-blx-video="file" data-blx-hero-video="${sectionUid}" data-autoplay="${style.backgroundVideoAutoplay !== false ? '1' : '0'}" data-mobile-autoplay="${mobileAutoplay !== false ? '1' : '0'}" data-mobile-video="${mobileHeroSource ? '1' : '0'}" data-mobile-poster="${escVideoAttr(normalizeImageUrl(mobileFallback))}" style="position:absolute; inset:0; pointer-events:none;"><video muted loop playsinline poster="${escVideoAttr(normalizeImageUrl(desktopFallback))}" style="width:100%; height:100%; object-fit:cover;">${heroSources}</video><button type="button" class="blx-video-toggle" data-blx-video-toggle aria-label="${style.backgroundVideoAutoplay !== false ? 'Pausar' : 'Reproduzir'} vídeo" style="position:absolute; right:16px; bottom:16px; z-index:11; pointer-events:auto;">${style.backgroundVideoAutoplay !== false ? 'Pausar' : 'Reproduzir'}</button><p data-blx-video-error hidden style="position:absolute; left:16px; bottom:16px; z-index:11; pointer-events:auto;"><span>Não foi possível reproduzir o vídeo. </span><a href="${escVideoAttr(originUrl)}" target="_blank" rel="noopener noreferrer">Abrir vídeo na origem</a></p></div>` : '';
+        return `${responsiveStyleTag}${heroMobileCss}${heroVisibilityCss}<${wrapperTag} id="${style.anchor || id}" class="${visibilityClass}" style="${bgStyle} overflow: hidden; color: ${textColor}; position: relative; width: 100%; ${spacing}">${heroFallback}${heroVideo}${overlayHtml}<div${animateAttr} style="max-width: ${containerMaxWidth}; margin: 0 auto; width: 100%; position: relative; z-index: 10;">${innerHtml}</div></${wrapperTag}>`;
     }
     else if (type === 'services') {
         const cards = data.cards || [];

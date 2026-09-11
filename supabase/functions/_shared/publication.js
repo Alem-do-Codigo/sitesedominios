@@ -1,12 +1,12 @@
 /* global Deno */
-import { CloudflareClient } from './cloudflare.js';
+import { bytesToBase64, CloudflareClient } from './cloudflare.js';
 import { createPublicationDatabase } from './database.js';
 import { hashFiles, preparePublicationFiles } from './publish-core.js';
 import { generateSiteFiles } from '../../../src/utils/siteGenerator.js';
 import { sanitizeLegalSettings } from '../../../src/utils/legalSanitizer.js';
 import { validateProjectSettings } from '../../../src/utils/projectSettings.js';
 import { EdgeError } from './errors.js';
-import { blake3 } from 'npm:hash-wasm@4.12.0';
+import { createBLAKE3 } from 'npm:hash-wasm@4.12.0';
 import sanitizeHtml from 'npm:sanitize-html@2.17.7';
 
 export function publicationDependencies(ctx, { system = false } = {}) {
@@ -38,7 +38,9 @@ export function publicationDependencies(ctx, { system = false } = {}) {
         if (error || !data) throw new EdgeError('media_download_failed', 'Não foi possível ler um ficheiro de media.', 500);
         return { path: item.file_path, bytes: new Uint8Array(await data.arrayBuffer()), contentType: item.mime_type || data.type };
       }});
-      return Promise.all(files.map(async (file) => ({ ...file, hash: await cloudflareAssetHash(file) })));
+      const hashed = [];
+      for (const file of files) hashed.push({ ...file, hash: await cloudflareAssetHash(file) });
+      return hashed;
     },
     cloudflare: {
       deploy: (projectName, files) => cloudflare.deploy(projectName, files),
@@ -47,9 +49,11 @@ export function publicationDependencies(ctx, { system = false } = {}) {
   };
 }
 
-async function cloudflareAssetHash(file) {
-  let binary = '';
-  for (let i = 0; i < file.bytes.length; i += 0x8000) binary += String.fromCharCode(...file.bytes.subarray(i, i + 0x8000));
+export async function cloudflareAssetHash(file) {
+  const hash = await createBLAKE3();
+  for (let i = 0; i < file.bytes.length; i += 0x6000) {
+    hash.update(bytesToBase64(file.bytes.subarray(i, i + 0x6000)));
+  }
   const extension = file.path.includes('.') ? file.path.split('.').pop() : '';
-  return (await blake3(`${btoa(binary)}${extension}`)).slice(0, 32);
+  return hash.update(extension).digest('hex').slice(0, 32);
 }

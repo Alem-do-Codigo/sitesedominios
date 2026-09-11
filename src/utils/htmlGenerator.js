@@ -2,6 +2,7 @@ import { renderComponentHtml } from './componentRenderers.js';
 import { getFilenameFromUrl } from './urlUtils.js';
 import { resolveFontTokens, getRichTextContentCss } from './fontList.js';
 import { generateCookieConsentHtml } from './cookieConsent.js';
+import { getVideoRuntimeScript, VIDEO_TOGGLE_CSS } from './video.js';
 
 const escapeMetadata = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
@@ -523,7 +524,7 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
     const componentTypes = new Set([
         'header', 'contact_form', 'services', 'divided_services', 'blog', 'gallery', 'faq', 'testimonials',
         'header_group', 'footer_group', 'top_bar', 'navbar', 'custom_footer',
-        'rich_text', 'article', 'bancos', 'carrocel_imagens'
+        'rich_text', 'article', 'bancos', 'carrocel_imagens', 'video'
     ]);
 
     const bodyContent = sections.map(sec => {
@@ -537,6 +538,7 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
         }
         return renderSection(sec);
     }).join('');
+    const videoRuntimeHtml = bodyContent.includes('data-blx-video') ? getVideoRuntimeScript() : '';
 
     // Detect LCP image (first background image in sections) for preload hint
     const findLcpImageUrl = (secs) => {
@@ -761,6 +763,7 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
             section { cursor: auto !important; outline: none !important; }
             [data-type] { cursor: auto !important; outline: none !important; }
             [data-type="button"], [data-type="button2"], a[data-type], button[data-type], [onclick], .popup-content button { cursor: pointer !important; }
+            ${VIDEO_TOGGLE_CSS}
 
             /* ── Scroll Reveal ───────────────────────────── */
             [data-animate] {
@@ -819,6 +822,7 @@ export const generateHTML = (sectionsData, menus = {}, context = {}) => {
         ${legalDocsModalHtml}
         ${cookieConsentHtml}
         ${whatsappWidgetHtml}
+        ${videoRuntimeHtml}
         <script src="https://unpkg.com/lucide@latest"></script>
         <script>
             function initIcons() {

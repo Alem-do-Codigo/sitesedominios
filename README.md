@@ -34,6 +34,16 @@ Os documentos de privacidade, cookies e termos são preenchidos pelo responsáve
 
 A configuração usa `projects.site_settings` e exige a migration das definições globais antes de disponibilizar o painel atualizado. Uma gravação concorrente apresenta conflito em vez de substituir os dados mais recentes. Consulte a sequência de disponibilização e validação no [runbook](docs/runbook-cloudflare-supabase.md).
 
+## Vídeos nas landing pages
+
+Em **Páginas → Editar → Adicionar secção → Vídeo**, escolha um ficheiro da galeria ou introduza uma URL HTTPS direta, YouTube ou Vimeo. O widget permite configurar reprodução automática, repetição e som. O autoplay começa sem som; se o navegador o impedir, o visitante pode usar Play. Os players externos mantêm os controlos do fornecedor e não exigem um clique intermédio para carregar.
+
+No **Hero**, o tipo de fundo **Vídeo** aceita ficheiros da galeria ou URLs diretas e exige uma imagem alternativa. O fundo permite iniciar/pausar a reprodução, mantém os botões do Hero acessíveis e respeita a preferência por movimento reduzido. YouTube e Vimeo estão disponíveis no widget, não como fundo.
+
+Os uploads aceitam até **25 MiB por ficheiro**; cada publicação mantém o limite de **50 MiB e 500 ficheiros**, incluindo HTML e todos os ficheiros de media do projeto. Os vídeos da galeria são copiados para a Cloudflare Pages; vídeos externos continuam na origem. Aumentar o limite exige primeiro atualizar o bucket e o publicador conforme o [runbook](docs/runbook-cloudflare-supabase.md).
+
+Os vídeos YouTube/Vimeo devem permitir incorporação no domínio publicado. Preserve o link completo dos vídeos Vimeo não listados, incluindo o hash de privacidade. Estes fornecedores são carregados diretamente e não são geridos pelo consentimento de GA4/Meta; os modos de privacidade usados nos players não garantem ausência de cookies.
+
 ## Registo de clientes
 
 O login inclui uma ligação para `/register`. O cliente indica nome, email e palavra-passe e confirma o email antes de entrar. Após a confirmação, a conta recebe o primeiro projeto, `O meu site`. No Supabase local, o registo por email está ativo e a confirmação é obrigatória; consulte o email de teste no Mailpit do ambiente local. Para produção, aplique primeiro as migrations do registo de clientes e configure Auth/SMTP e os redirects conforme o [runbook](docs/runbook-cloudflare-supabase.md). Alterar `config.toml` não ativa o registo no projeto alojado.

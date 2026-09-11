@@ -271,21 +271,105 @@ test('rejects destructive client deletion until external cleanup exists', async 
 
 test('rejects publication limits before any Cloudflare request', () => {
   assert.throws(() => enforceFileLimits(Array.from({ length: 501 }, (_, i) => ({ path: `${i}.html`, bytes: new Uint8Array() }))), /500/);
-  assert.throws(() => enforceFileLimits([{ path: 'large.bin', bytes: new Uint8Array(5 * 1024 * 1024 + 1) }]), /5 MiB/);
-  assert.throws(() => enforceFileLimits(Array.from({ length: 11 }, (_, i) => ({ path: `${i}.bin`, bytes: new Uint8Array(5 * 1024 * 1024) }))), /50 MiB/);
+  assert.doesNotThrow(() => enforceFileLimits([{ path: 'video.mp4', bytes: { byteLength: 25 * 1024 * 1024 } }]));
+  assert.throws(() => enforceFileLimits([{ path: 'large.bin', bytes: { byteLength: 25 * 1024 * 1024 + 1 } }]), /25 MiB/);
+  assert.doesNotThrow(() => enforceFileLimits([
+    { path: 'one.bin', bytes: { byteLength: 25 * 1024 * 1024 } },
+    { path: 'two.bin', bytes: { byteLength: 25 * 1024 * 1024 } },
+  ]));
+  assert.throws(() => enforceFileLimits([
+    { path: 'one.bin', bytes: { byteLength: 25 * 1024 * 1024 } },
+    { path: 'two.bin', bytes: { byteLength: 25 * 1024 * 1024 } },
+    { path: 'extra.bin', bytes: { byteLength: 1 } },
+  ]), /50 MiB/);
 });
 
-test('rejects oversized media metadata before downloading any Storage object', async () => {
+test('rejects oversized publication metadata before downloading any Storage object', async () => {
   let downloads = 0;
   await assert.rejects(
     () => publishCore.preparePublicationFiles({
-      generated: [{ path: 'index.html', bytes: new TextEncoder().encode('site') }],
-      media: [{ file_path: `${PROJECT_ID}/large.bin`, size: 5 * 1024 * 1024 + 1 }],
+      generated: [{ path: 'video.mp4', bytes: { byteLength: 25 * 1024 * 1024 } }],
+      media: [
+        { file_path: `${PROJECT_ID}/second.mp4`, size: 25 * 1024 * 1024 },
+        { file_path: `${PROJECT_ID}/extra.bin`, size: 1 },
+      ],
+      download: async () => { downloads += 1; },
+    }),
+    (error) => error.code === 'total_size_limit',
+  );
+  assert.equal(downloads, 0);
+});
+
+test('rejects media metadata above 25 MiB before downloading Storage', async () => {
+  let downloads = 0;
+  await assert.rejects(
+    () => publishCore.preparePublicationFiles({
+      generated: [],
+      media: [{ file_path: `${PROJECT_ID}/large.mp4`, size: 25 * 1024 * 1024 + 1 }],
       download: async () => { downloads += 1; },
     }),
     (error) => error.code === 'file_size_limit',
   );
   assert.equal(downloads, 0);
+});
+
+test('rejects downloaded bytes above 25 MiB before hashing or publishing', async () => {
+  await assert.rejects(
+    () => publishCore.preparePublicationFiles({
+      generated: [],
+      media: [{ file_path: `${PROJECT_ID}/large.mp4`, size: 1 }],
+      download: async (item) => ({ path: item.file_path, bytes: { byteLength: 25 * 1024 * 1024 + 1 } }),
+    }),
+    (error) => error.code === 'file_size_limit',
+  );
+});
+
+test('rejects the real downloaded total above 50 MiB before hashing or publishing', async () => {
+  await assert.rejects(
+    () => publishCore.preparePublicationFiles({
+      generated: [{ path: 'generated.bin', bytes: { byteLength: 25 * 1024 * 1024 } }],
+      media: [
+        { file_path: `${PROJECT_ID}/video.mp4`, size: 1 },
+        { file_path: `${PROJECT_ID}/extra.bin`, size: 1 },
+      ],
+      download: async (item) => ({
+        path: item.file_path,
+        bytes: { byteLength: item.file_path.endsWith('video.mp4') ? 25 * 1024 * 1024 : 1 },
+      }),
+    }),
+    (error) => error.code === 'total_size_limit',
+  );
+});
+
+test('downloads publication media sequentially', async () => {
+  let active = 0;
+  let maxActive = 0;
+  const files = await publishCore.preparePublicationFiles({
+    generated: [],
+    media: [
+      { file_path: `${PROJECT_ID}/one.mp4`, size: 1 },
+      { file_path: `${PROJECT_ID}/two.mp4`, size: 1 },
+    ],
+    download: async (item) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      active -= 1;
+      return { path: item.file_path, bytes: new Uint8Array(1), contentType: 'video/mp4' };
+    },
+  });
+  assert.equal(maxActive, 1);
+  assert.deepEqual(files.map((file) => file.contentType), ['video/mp4', 'video/mp4']);
+});
+
+test('keeps the global SHA-256 content hash stable regardless of file order', async () => {
+  const encoder = new TextEncoder();
+  const files = [
+    { path: 'b.txt', bytes: encoder.encode('two') },
+    { path: 'a.txt', bytes: encoder.encode('one') },
+  ];
+  assert.equal(await publishCore.hashFiles(files), 'fc68fd20426e1afb9503b1d4bbfe33460f23529060b8104fb3945ae0cd8de3ad');
+  assert.equal(await publishCore.hashFiles(files.reverse()), 'fc68fd20426e1afb9503b1d4bbfe33460f23529060b8104fb3945ae0cd8de3ad');
 });
 
 test('rejects missing or invalid media size metadata before downloading Storage', async () => {
@@ -416,6 +500,7 @@ test('Cloudflare deployment uses upload JWT for assets and account token for mul
   assert.equal(calls[1][1].headers.Authorization, 'Bearer upload-jwt');
   assert.equal(calls[2][1].headers.Authorization, 'Bearer upload-jwt');
   assert.match(calls[2][0], /\/pages\/assets\/upload$/);
+  assert.equal((await new Response(calls[2][1].body).json())[0].metadata.contentType, 'text/html');
   assert.equal(calls[3][1].headers.Authorization, 'Bearer upload-jwt');
   assert.match(calls[3][0], /\/pages\/assets\/upsert-hashes$/);
   assert.deepEqual(JSON.parse(calls[3][1].body), { hashes: ['asset-hash'] });
@@ -423,23 +508,58 @@ test('Cloudflare deployment uses upload JWT for assets and account token for mul
   assert.equal(calls[4][1].body.get('manifest'), '{"/index.html":"asset-hash"}');
 });
 
-test('Cloudflare splits 45 MiB into sequential raw batches up to 40 MiB and upserts every hash', async () => {
+test('Cloudflare splits raw upload batches at 25 MiB and upserts every hash', async () => {
   const calls = [];
   const client = new CloudflareClient({ accountId: 'account', apiToken: 'secret' });
   client.getUploadToken = async () => 'upload-jwt';
   client.assetRequest = async (_jwt, path, body) => {
-    calls.push([path, body]);
-    return path.endsWith('check-missing') ? ['a', 'b'] : null;
+    calls.push([path, path.endsWith('/upload') ? await new Response(body).json() : body]);
+    return path.endsWith('check-missing') ? ['a', 'b', 'c'] : null;
   };
   await client.uploadAssets('blokix-project', [
-    { hash: 'a', bytes: { byteLength: 23 * 1024 * 1024, length: 0 } },
-    { hash: 'b', bytes: { byteLength: 22 * 1024 * 1024, length: 0 } },
+    { hash: 'a', bytes: { byteLength: 15 * 1024 * 1024, length: 0 } },
+    { hash: 'b', bytes: { byteLength: 15 * 1024 * 1024, length: 0 } },
+    { hash: 'c', bytes: { byteLength: 15 * 1024 * 1024, length: 0 } },
     { hash: 'cached', bytes: { byteLength: 1, length: 0 } },
   ]);
 
   const uploads = calls.filter(([path]) => path.endsWith('/upload'));
-  assert.deepEqual(uploads.map(([, body]) => body.map((asset) => asset.key)), [['a'], ['b']]);
-  assert.deepEqual(calls.at(-1), ['/pages/assets/upsert-hashes', { hashes: ['a', 'b', 'cached'] }]);
+  assert.deepEqual(uploads.map(([, body]) => body.map((asset) => asset.key)), [['a'], ['b'], ['c']]);
+  assert.deepEqual(calls.at(-1), ['/pages/assets/upsert-hashes', { hashes: ['a', 'b', 'c', 'cached'] }]);
+});
+
+test('Cloudflare preserves base64 bytes across upload encoding chunks', async () => {
+  const bytes = new Uint8Array(24577);
+  for (let i = 0; i < bytes.length; i += 1) bytes[i] = (i * 31 + 7) & 255;
+  let upload;
+  const client = new CloudflareClient({ accountId: 'account', apiToken: 'secret' });
+  client.getUploadToken = async () => 'upload-jwt';
+  client.assetRequest = async (_jwt, path, body) => {
+    if (path.endsWith('check-missing')) return ['asset'];
+    if (path.endsWith('/upload')) upload = (await new Response(body).json())[0];
+    return null;
+  };
+  await client.uploadAssets('blokix-project', [{ hash: 'asset', bytes }]);
+  assert.equal(upload.value, Buffer.from(bytes).toString('base64'));
+});
+
+test('Cloudflare streams asset upload request bodies', async () => {
+  let streamed = false;
+  const client = new CloudflareClient({
+    accountId: 'account',
+    apiToken: 'secret',
+    fetch: async (url, init = {}) => {
+      if (url.endsWith('/upload-token')) return cfResponse(200, { jwt: 'upload-jwt' });
+      if (url.endsWith('/check-missing')) return cfResponse(200, ['asset']);
+      if (url.endsWith('/upload')) {
+        streamed = typeof init.body?.getReader === 'function';
+        assert.equal((await new Response(init.body).json())[0].value, 'dmlkZW8=');
+      }
+      return cfResponse(200, null);
+    },
+  });
+  await client.uploadAssets('blokix-project', [{ hash: 'asset', bytes: new TextEncoder().encode('video') }]);
+  assert.equal(streamed, true);
 });
 
 test('Cloudflare rejects a 2xx success false envelope while uploading an asset', async () => {
