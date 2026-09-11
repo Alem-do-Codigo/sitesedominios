@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- O construtor inclui a secção Vídeo, com galeria, URL direta, YouTube e Vimeo, autoplay configurável, repetição, som e controlos acessíveis; o conteúdo é preservado na prévia e no HTML publicado.
+- O Hero permite vídeo de fundo com imagem alternativa, opções responsivas, pausa/reprodução e respeito pela preferência por movimento reduzido.
+- O limite de uploads e assets publicados passa para 25 MiB por ficheiro, mantendo 50 MiB e 500 ficheiros por publicação; uma migration atualiza o bucket privado e o publicador limita os picos concorrentes de processamento.
 - O cabeçalho do projeto inclui «Ver site» em todas as secções, abrindo a versão publicada num novo separador e escolhendo o domínio ativo ou o endereço provisório.
 - O convite de novos clientes passa para um diálogo aberto pelo botão «Novo cliente», libertando espaço na Administração e preservando o rascunho e os erros de envio.
 - O telefone do WhatsApp apresenta o prefixo internacional `+`, usa teclado telefónico e remove a formatação colada, preservando apenas os dígitos no valor guardado e no link.

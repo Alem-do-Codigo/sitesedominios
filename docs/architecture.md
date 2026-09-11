@@ -36,7 +36,13 @@ O próprio utilizador pode editar o seu perfil através dos grants/RLS existente
 5. Pedir o `upload-token`, consultar `check-missing`, enviar os assets em falta para `upload`, confirmar com `upsert-hashes` e criar o `deployment` com o manifesto completo.
 6. Marcar sucesso ou falha sem expor a resposta do fornecedor e libertar o lock.
 
-Cada publicação é integral e atómica. Os limites v1 são 500 ficheiros, 5 MiB por ficheiro e 50 MiB no total. Os deployments guardam estado e permitem rollback; um rollback cria uma nova tentativa e só aceita um deployment bem-sucedido do mesmo projecto.
+Cada publicação é integral e atómica. Os limites são 500 ficheiros, 25 MiB por ficheiro e 50 MiB no total. Os metadados são validados antes dos downloads e os bytes reais antes da publicação. Downloads e hashes são processados sequencialmente; cada lote de envio contém no máximo 25 MiB de dados brutos. O corpo JSON do upload é transmitido por blocos, preservando o payload Cloudflare e os hashes BLAKE3/SHA-256. Os deployments guardam estado e permitem rollback; um rollback cria uma nova tentativa e só aceita um deployment bem-sucedido do mesmo projecto.
+
+## Vídeo
+
+A secção `video` guarda a fonte e opções no JSON de conteúdo existente; o Hero guarda o vídeo e a imagem alternativa nas propriedades de fundo, incluindo os overrides mobile. Não há nova tabela nem coluna. A interpretação das fontes e o runtime dos players são partilhados entre React e o HTML estático. As referências da galeria são caminhos permanentes do projeto, resolvidos para URLs temporárias no painel e para assets do site na publicação.
+
+Ficheiros usam o player nativo. YouTube usa a IFrame API oficial para controlar mute/autoplay, com um único carregamento do script e destruição das instâncias removidas; Vimeo usa parâmetros documentados do iframe e conserva o hash de vídeos não listados. URLs externas não são descarregadas pelo backend. O fundo do Hero usa apenas vídeo nativo, com fallback de imagem, pausa/reprodução e respeito por movimento reduzido. A prévia HTML mantém o sandbox; limitações de identificação/origem do YouTube nesse contexto não são resolvidas retirando o isolamento.
 
 ## Definições globais e consentimento
 
