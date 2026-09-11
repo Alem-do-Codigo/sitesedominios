@@ -12,6 +12,8 @@ import FormRenderer from './FormBuilder/FormRenderer';
 import { FileText } from 'lucide-react';
 import { api } from '../lib/api';
 import { sanitizePanelHtml } from '../utils/sanitizePanelHtml';
+import VideoPlayer from './VideoPlayer';
+import { parseVideoSource } from '../utils/video';
 
 const getImageSeoAttributes = (url, mediaMetadata, altFallback = '') => {
     if (!url) return {};
@@ -94,7 +96,7 @@ const getBackgroundStyle = (style = {}) => {
         return baseStyle;
     }
 
-    if (style.backgroundType === 'image' && style.backgroundImage) {
+    if ((style.backgroundType === 'image' || style.backgroundType === 'video') && style.backgroundImage) {
         return {
             backgroundImage: `url(${normalizeImageUrl(style.backgroundImage)})`,
             backgroundSize: 'cover',
@@ -106,6 +108,14 @@ const getBackgroundStyle = (style = {}) => {
     return {
         backgroundColor: style.backgroundColor || 'transparent',
     };
+};
+
+const VideoSection = ({ data, style, context, isPublishMode }) => {
+    const source = parseVideoSource(data.videoUrl, { projectId: context?.projectId });
+    if (!source) {
+        return isPublishMode ? null : <div style={{ padding: '48px 24px', border: '2px dashed #cbd5e1', borderRadius: 12, color: '#64748b', textAlign: 'center' }}>Escolha um vídeo.</div>;
+    }
+    return <div data-type="video"><VideoPlayer value={source.url} projectId={context?.projectId} autoplay={data.autoplay === true} loop={data.loop === true} muted={data.muted === true} controls={data.controls !== false} style={{ borderRadius: `${parseInt(style?.videoRadius ?? style?.borderRadius) || 0}px` }} /></div>;
 };
 
 // "Cola" a imagem do lado da seção Hero/Formulário na borda de topo ou base,
@@ -3126,6 +3136,7 @@ const SectionRenderer = ({ id, type, data = {}, style = {}, isSelected, onClick,
         divided_services: DividedServicesSection,
         rich_text: RichTextSection,
         article: ArticleSection,
+        video: VideoSection,
     };
 
     const Renderer = renderers[type];
@@ -3267,7 +3278,13 @@ const SectionRenderer = ({ id, type, data = {}, style = {}, isSelected, onClick,
                 }} />
             )}
             <div id={`${effectiveStyle?.anchor || id}-wrapper`} style={{ width: '100%' }}>
-                {effectiveStyle?.backgroundType === 'image' && effectiveStyle?.overlayOpacity > 0 && (
+                {type === 'header' && effectiveStyle?.backgroundType === 'video' && effectiveStyle?.backgroundImage && (
+                    <>
+                        <div data-blx-hero-fallback style={{ position: 'absolute', inset: 0, background: `url(${normalizeImageUrl(effectiveStyle.backgroundImage)}) center / cover` }} />
+                        <VideoPlayer value={effectiveStyle.backgroundVideoUrl} projectId={context?.projectId} autoplay={effectiveStyle.backgroundVideoAutoplay !== false} loop muted background poster={effectiveStyle.backgroundImage} />
+                    </>
+                )}
+                {(effectiveStyle?.backgroundType === 'image' || effectiveStyle?.backgroundType === 'video') && effectiveStyle?.overlayOpacity > 0 && (
                     <div style={{
                         position: 'absolute',
                         inset: 0,
@@ -3278,7 +3295,7 @@ const SectionRenderer = ({ id, type, data = {}, style = {}, isSelected, onClick,
                     }} />
                 )}
             <div style={{ ...containerStyle, position: 'relative', zIndex: 2 }}>
-                {Renderer && <Renderer id={id} data={data} style={effectiveStyle} context={context} isPreviewMobile={isPreviewMobile} />}
+                {Renderer && <Renderer id={id} data={data} style={effectiveStyle} context={context} isPreviewMobile={isPreviewMobile} isPublishMode={isPublishMode} />}
             </div>
             </div>
         </section>
