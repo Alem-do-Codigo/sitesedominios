@@ -7,8 +7,34 @@ import { validateSubmission, submitForm } from '../_shared/form-core.js';
 import { CloudflareClient } from '../_shared/cloudflare.js';
 import { assertAdmin, assertProjectAccess, validateInvite } from '../_shared/auth.js';
 import { executeAdminUserAction } from '../_shared/admin-users.js';
+import { errorResponse } from '../_shared/errors.js';
+import { generateSiteFiles } from '../../../src/utils/siteGenerator.js';
 
 const { enforceFileLimits, publishProject, rollbackProject } = publishCore;
+
+test('homepage conflicts return actionable errors without uploading or leaking internal failures', async () => {
+  const deps = publicationDeps();
+  deps.db.snapshot = async () => ({
+    project: { id: PROJECT_ID, site_settings: { homePageId: USER_ID } },
+    pages: [
+      { id: USER_ID, title: 'Brisa', slug: 'brisa', content: [] },
+      { id: OTHER_USER_ID, title: 'Exemplos', slug: 'index', content: [] },
+    ],
+  });
+  deps.generate = generateSiteFiles;
+  let uploaded = false;
+  deps.cloudflare.deploy = async () => { uploaded = true; };
+  const response = await publishProject({ projectId: PROJECT_ID, actorId: USER_ID, deps }).catch(errorResponse);
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error.message, /index|página inicial/i);
+  assert.equal(uploaded, false);
+  assert.equal(deps.db.released, true);
+
+  deps.generate = () => { throw new Error('private-provider-secret'); };
+  const internal = await publishProject({ projectId: PROJECT_ID, actorId: USER_ID, deps }).catch(errorResponse);
+  assert.equal(internal.status, 500);
+  assert.doesNotMatch(await internal.text(), /private-provider-secret/);
+});
 
 test('normalizes an apex domain and derives the Pages name from the project UUID', () => {
   assert.equal(normalizeDomain(' HTTPS://WWW.Example.PT/path '), 'example.pt');

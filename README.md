@@ -26,6 +26,8 @@ Em **Páginas**, selecione uma única **Página inicial** e clique em **Publicar
 
 A escolha usa `projects.site_settings.homePageId`, sem migration adicional, e respeita a proteção contra gravações concorrentes. Disponibilize o gerador atualizado nas Edge Functions `publish-site` e `publish-scheduled` juntamente com o painel; depois selecione a home e republique. O cenário de navegador acima também verifica a seleção, persistência, troca, erros e ausência de publicação automática.
 
+Se a página inicial já não existir ou outra página ocupar `index.html`, a publicação devolve `invalid_site` (HTTP 400) com uma indicação para corrigir o problema, antes de enviar ficheiros. Falhas internas continuam a devolver uma mensagem genérica. Esta validação não renomeia automaticamente a antiga `/index`.
+
 Na Administração, **Novo cliente** abre o convite num diálogo com email, nome completo e título do site. Fechar preserva o rascunho; durante o envio, os campos e o fecho ficam bloqueados. Os erros aparecem no diálogo e, após sucesso, este fecha e a lista de projetos é atualizada.
 
 O cenário `tests/admin-invite.browser.mjs` valida este fluxo com API simulada, sem enviar emails. Execute-o via `playwright-cli run-code --filename`, com o Vite e os valores fictícios descritos no [runbook de testes de navegador](docs/runbook-cloudflare-supabase.md).
