@@ -141,3 +141,12 @@ test('rejeita settings que não sejam um objeto JSON', () => {
         assert.throws(() => validateProjectSettings(value), /objeto/i);
     }
 });
+
+test('preserva a página inicial nas definições e rejeita referências malformadas', () => {
+    const homePageId = '20000000-0000-4000-8000-000000000001';
+    assert.equal(validateProjectSettings({ homePageId }).homePageId, homePageId);
+    assert.equal(validateProjectSettings({}).homePageId, '');
+    for (const value of [null, 123, {}, 'not-a-page-id']) {
+        assert.throws(() => validateProjectSettings({ homePageId: value }), /página inicial/i);
+    }
+});

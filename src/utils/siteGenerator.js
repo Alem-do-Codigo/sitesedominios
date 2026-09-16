@@ -1,11 +1,11 @@
 import { generateHTML } from './htmlGenerator.js';
-import { validateProjectSettings } from './projectSettings.js';
+import { resolveHomePage, validateProjectSettings } from './projectSettings.js';
 
 const encoder = new TextEncoder();
 
-export function pageFilename(slug) {
+export function pageFilename(slug, legacyHome = true) {
   const raw = String(slug || '').trim().replace(/^\/+|\/+$/g, '');
-  if (!raw || ['home', 'index'].includes(raw.toLowerCase())) return 'index.html';
+  if (!raw || raw.toLowerCase() === 'index' || (legacyHome && raw.toLowerCase() === 'home')) return 'index.html';
   if (raw.split('/').some((part) => part === '..')) throw new Error('Invalid page slug');
   const clean = raw.split('/').map((part) => part.normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -32,6 +32,8 @@ export function generateSiteFiles(snapshot, options = {}) {
   const visiblePosts = duePosts(snapshot.posts || [], now);
   const publishedForms = (snapshot.forms || []).filter((form) => form.is_published === true);
   const settings = validateProjectSettings(snapshot.project?.site_settings ?? {}, { projectId: snapshot.project?.id, media: snapshot.media || [] });
+  const homePage = resolveHomePage(snapshot.pages || [], settings.homePageId);
+  if (settings.homePageId && !homePage) throw new Error('A página inicial já não existe neste projeto. Escolha outra página inicial.');
   const common = {
     ...settings,
     projectId: snapshot.project.id,
@@ -44,10 +46,17 @@ export function generateSiteFiles(snapshot, options = {}) {
     baseUrl,
   };
   const pages = (snapshot.pages || []).map((page) => ({
-    path: pageFilename(page.slug),
+    path: pageFilename(page.slug, !settings.homePageId),
     html: generateHTML(page.content, menus, { ...common, ...pageMetadata(page) }),
     inSitemap: page.seo_settings?.in_sitemap !== false,
   }));
+  if (settings.homePageId) {
+    const selected = pages[(snapshot.pages || []).indexOf(homePage)];
+    if (selected.path !== 'index.html') {
+      if (pages.some(page => page.path === 'index.html')) throw new Error('O slug index está reservado à página inicial. Altere o slug dessa página antes de publicar.');
+      pages.push({ ...selected, path: 'index.html' });
+    }
+  }
   const postTemplate = singlePostTemplate(snapshot.templates || []);
   for (const post of visiblePosts) {
     pages.push({
