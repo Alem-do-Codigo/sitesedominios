@@ -1,6 +1,7 @@
 import { FONT_LIST } from './fontList.js';
 
 const DEFAULTS = {
+    homePageId: '',
     primaryFont: 'Roboto',
     secondaryFont: 'Roboto',
     projectColors: Array(8).fill(''),
@@ -58,6 +59,12 @@ export function normalizeProjectSettings(input = {}) {
     };
 }
 
+export function resolveHomePage(pages, homePageId = '') {
+    return homePageId
+        ? pages.find(page => page.id === homePageId)
+        : pages.find(page => ['', 'home', 'index'].includes(String(page.slug || '').trim().replace(/^\/+|\/+$/g, '').toLowerCase()));
+}
+
 const fail = (message) => { throw new Error(message); };
 const string = (value, label, max) => {
     if (typeof value !== 'string') fail(`${label} tem de ser texto.`);
@@ -94,6 +101,11 @@ export function validateProjectSettings(input, { projectId, media } = {}) {
     if ('cookieConsent' in input && !object(input.cookieConsent)) fail('As definições de cookies têm de ser um objeto.');
     if ('whatsappWidget' in input && !object(input.whatsappWidget)) fail('As definições de WhatsApp têm de ser um objeto.');
     const settings = normalizeProjectSettings(input);
+
+    string(settings.homePageId, 'A página inicial', 36);
+    if (settings.homePageId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(settings.homePageId)) {
+        fail('A página inicial tem uma referência inválida.');
+    }
 
     for (const key of ['primaryFont', 'secondaryFont']) {
         string(settings[key], key === 'primaryFont' ? 'A fonte principal' : 'A fonte secundária', 64);

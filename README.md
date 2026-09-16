@@ -22,6 +22,10 @@ O painel usa uma navegação lateral de 256 px e um cabeçalho de 56 px. Em ecr�
 
 No cabeçalho do projeto, **Ver site** abre o site publicado num novo separador e permanece disponível em todas as secções do painel. Usa o domínio próprio quando está ativo e o endereço provisório nos restantes casos; só aparece quando existe uma publicação concluída e um endereço disponível. O cenário `tests/project-view-site.browser.mjs` valida o acesso, os estados de publicação e os tamanhos de ecrã com API simulada, através de `playwright-cli run-code --filename`.
 
+Em **Páginas**, selecione uma única **Página inicial** e clique em **Publicar site**. A seleção é guardada sem publicar, preservando o título, conteúdo e slug; a publicação gera também `index.html` para abrir em `/`. A home anterior mantém o seu URL e é necessário escolher outra antes de apagar a atual. Projetos antigos continuam a reconhecer `home`, `index` ou slug vazio como página inicial até existir uma escolha explícita. O slug `index` (ou vazio) está reservado à raiz: se pertencer a outra página, altere-o antes de publicar uma nova home.
+
+A escolha usa `projects.site_settings.homePageId`, sem migration adicional, e respeita a proteção contra gravações concorrentes. Disponibilize o gerador atualizado nas Edge Functions `publish-site` e `publish-scheduled` juntamente com o painel; depois selecione a home e republique. O cenário de navegador acima também verifica a seleção, persistência, troca, erros e ausência de publicação automática.
+
 Na Administração, **Novo cliente** abre o convite num diálogo com email, nome completo e título do site. Fechar preserva o rascunho; durante o envio, os campos e o fecho ficam bloqueados. Os erros aparecem no diálogo e, após sucesso, este fecha e a lista de projetos é atualizada.
 
 O cenário `tests/admin-invite.browser.mjs` valida este fluxo com API simulada, sem enviar emails. Execute-o via `playwright-cli run-code --filename`, com o Vite e os valores fictícios descritos no [runbook de testes de navegador](docs/runbook-cloudflare-supabase.md).

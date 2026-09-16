@@ -11,6 +11,45 @@ test('normalizes page filenames without allowing traversal', () => {
   assert.throws(() => pageFilename('../secret'), /slug/i);
 });
 
+test('publishes the selected homepage at the root and preserves page URLs when switching', () => {
+  const first = { id: '20000000-0000-4000-8000-000000000001', title: 'Brisa', slug: 'brisa', content: [] };
+  const second = { id: '20000000-0000-4000-8000-000000000002', title: 'Maré', slug: 'mare', content: [] };
+  for (const selected of [first, second]) {
+    const files = generateSiteFiles(snapshot({
+      project: { id: 'project', site_settings: { homePageId: selected.id } },
+      pages: [first, second],
+    }));
+    assert.equal(textFile(files, 'index.html'), textFile(files, `${selected.slug}.html`));
+    assert.match(textFile(files, 'brisa.html'), /<title>Brisa<\/title>/);
+    assert.match(textFile(files, 'mare.html'), /<title>Maré<\/title>/);
+    assert.equal(files.filter(file => file.path === 'index.html').length, 1);
+  }
+});
+
+test('explicit selection replaces the legacy home while keeping its slug accessible', () => {
+  const homePageId = '20000000-0000-4000-8000-000000000002';
+  const files = generateSiteFiles(snapshot({
+    project: { id: 'project', site_settings: { homePageId } },
+    pages: [
+      { id: '20000000-0000-4000-8000-000000000001', title: 'Antiga', slug: 'home', content: [] },
+      { id: homePageId, title: 'Nova', slug: 'nova', content: [], seo_settings: { in_sitemap: false } },
+    ],
+  }));
+  assert.match(textFile(files, 'home.html'), /<title>Antiga<\/title>/);
+  assert.match(textFile(files, 'index.html'), /<title>Nova<\/title>/);
+  assert.doesNotMatch(textFile(files, 'sitemap.xml'), /nova\.html|<loc>https:\/\/example.pt\/<\/loc>/);
+});
+
+test('rejects a missing homepage or a reserved root collision before publishing', () => {
+  const homePageId = '20000000-0000-4000-8000-000000000001';
+  const project = { id: 'project', site_settings: { homePageId } };
+  assert.throws(() => generateSiteFiles(snapshot({ project, pages: [] })), /página inicial/i);
+  assert.throws(() => generateSiteFiles(snapshot({ project, pages: [
+    { id: homePageId, title: 'Nova', slug: 'nova', content: [] },
+    { id: 'other', title: 'Reservada', slug: 'index', content: [] },
+  ] })), /index|inicial/i);
+});
+
 test('generates pages, due posts, sitemap and robots but excludes future posts', () => {
   const files = generateSiteFiles({
     project: { title: 'Site', published_at: '2026-01-01T00:00:00Z' },

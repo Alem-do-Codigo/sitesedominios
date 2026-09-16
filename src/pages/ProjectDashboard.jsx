@@ -36,6 +36,7 @@ import { publishSite, rollbackSite } from '../utils/publishService';
 import { useMediaPreviews } from '../hooks/useMediaPreviews';
 import { submissionDisplayRows } from '../utils/submissionDisplay';
 import { normalizePanelLinkUrl } from '../utils/urlUtils';
+import { resolveHomePage } from '../utils/projectSettings';
 
 const tabDetails = {
     overview: ['Visão Geral', 'Resumo do projeto e da publicação.'],
@@ -73,7 +74,7 @@ export default function ProjectDashboard() {
         setError('');
         try {
             const results = await Promise.all([
-                api.from('projects').select('id,title,description,created_at').eq('id', projectId).single(),
+                api.from('projects').select('id,title,description,created_at,site_settings').eq('id', projectId).single(),
                 api.from('pages').select('id,title,slug,created_at').eq('project_id', projectId).order('created_at'),
                 api.from('project_hosting').select('*').eq('project_id', projectId).maybeSingle(),
                 api.from('deployments').select('*').eq('project_id', projectId).order('created_at', { ascending: false }),
@@ -113,8 +114,26 @@ export default function ProjectDashboard() {
         }
     };
 
+    const selectHomePage = page => run(async () => {
+        const current = await api.from('projects').select('site_settings,updated_at').eq('id', projectId).single();
+        if (current.error) throw current.error;
+        const result = await api.from('projects')
+            .update({ site_settings: { ...current.data.site_settings, homePageId: page.id } })
+            .eq('id', projectId)
+            .eq('updated_at', current.data.updated_at)
+            .select('id')
+            .maybeSingle();
+        if (result.error) throw result.error;
+        if (!result.data) throw new Error('O projeto foi alterado entretanto. Volte a selecionar a página inicial.');
+    }, 'Página inicial guardada. Publique o site para aplicar a alteração.');
+
     const deletePage = async page => {
         if (!data?.project || busyRef.current) return;
+        if (resolveHomePage(data.pages, data.project.site_settings?.homePageId)?.id === page.id) {
+            setModal(null);
+            setError('Escolha outra página inicial antes de apagar esta página.');
+            return;
+        }
         busyRef.current = true;
         setModal(null);
         setBusy(true);
@@ -175,6 +194,7 @@ export default function ProjectDashboard() {
     ];
 
     const { project, pages, hosting, deployments, submissions } = data || { project: null, pages: [], hosting: null, deployments: [], submissions: [] };
+    const homePage = resolveHomePage(pages, project?.site_settings?.homePageId);
     const latestPublication = deployments.find(item => item.status === 'success');
     const publishedUrl = latestPublication ? normalizePanelLinkUrl(hosting?.status === 'active' && hosting.domain ? `https://${hosting.domain}` : hosting?.pages_url, '') : '';
     const [title, description] = tabDetails[activeTab];
@@ -219,9 +239,10 @@ export default function ProjectDashboard() {
             </div>}
 
             {activeTab === 'páginas' && <section className="panel-card overflow-hidden">
+                {pages.length > 0 && <p className="px-5 py-4 text-sm text-slate-600 dark:text-slate-300">{homePage ? 'A página inicial abre no endereço principal do site. Publique para aplicar alterações.' : 'Escolha uma página inicial para que o endereço principal do site abra corretamente.'}</p>}
                 {pages.length ? <div className="overflow-x-auto"><table className="w-full text-left">
-                    <thead className="bg-slate-50 dark:bg-slate-900/50 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400"><tr><th className="px-5 py-3 font-semibold">Título</th><th className="px-5 py-3 font-semibold">URL</th><th className="px-5 py-3 font-semibold">Criado</th><th className="px-5 py-3 font-semibold text-right">Ações</th></tr></thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-slate-700">{pages.map(page => <tr key={page.id} className="text-sm text-slate-700 dark:text-slate-300"><td className="px-5 py-4 font-medium text-slate-900 dark:text-white">{page.title}</td><td className="px-5 py-4 text-slate-500 dark:text-slate-400">/{page.slug}</td><td className="px-5 py-4 whitespace-nowrap">{formatDate(page.created_at)}</td><td className="px-5 py-4"><div className="flex justify-end gap-2"><button className="panel-button panel-button-secondary px-3 py-2" onClick={() => navigate(`/project/${projectId}/section-builder/${page.id}`)}><Pencil className="w-4 h-4" />Editar</button><button className="panel-button px-3 py-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50" disabled={busy} onClick={() => setModal({ type: 'delete', page })}><Trash2 className="w-4 h-4" />Apagar</button></div></td></tr>)}</tbody>
+                    <thead className="bg-slate-50 dark:bg-slate-900/50 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400"><tr><th className="px-5 py-3 font-semibold">Título</th><th className="px-5 py-3 font-semibold">Página inicial</th><th className="px-5 py-3 font-semibold">URL</th><th className="px-5 py-3 font-semibold">Criado</th><th className="px-5 py-3 font-semibold text-right">Ações</th></tr></thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-700">{pages.map(page => <tr key={page.id} className="text-sm text-slate-700 dark:text-slate-300"><td className="px-5 py-4 font-medium text-slate-900 dark:text-white">{page.title}</td><td className="px-5 py-4"><label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input type="radio" name="home-page" aria-label={`Definir ${page.title} como página inicial`} className="h-4 w-4 accent-sky-600" checked={homePage?.id === page.id} disabled={busy} onChange={() => selectHomePage(page)} /></label></td><td className="px-5 py-4 text-slate-500 dark:text-slate-400">/{page.slug}{homePage?.id === page.id && <span className="block text-xs">Também em /</span>}</td><td className="px-5 py-4 whitespace-nowrap">{formatDate(page.created_at)}</td><td className="px-5 py-4"><div className="flex justify-end gap-2"><button className="panel-button panel-button-secondary px-3 py-2" onClick={() => navigate(`/project/${projectId}/section-builder/${page.id}`)}><Pencil className="w-4 h-4" />Editar</button><button className="panel-button px-3 py-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50" disabled={busy || homePage?.id === page.id} title={homePage?.id === page.id ? 'Escolha outra página inicial antes de apagar esta página.' : undefined} onClick={() => setModal({ type: 'delete', page })}><Trash2 className="w-4 h-4" />Apagar</button></div></td></tr>)}</tbody>
                 </table></div> : <div className="p-10 text-center"><FileText className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" /><p className="mt-3 font-medium text-slate-800 dark:text-white">Sem páginas</p><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Crie a primeira página deste projeto.</p></div>}
             </section>}
             {activeTab === 'menus' && <MenuManager projectId={projectId} pages={pages} />}
