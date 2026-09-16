@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Publicação apresenta uma mensagem específica quando a página inicial não existe ou entra em conflito com outra `/index`, preservando a proteção das mensagens de erros internos.
+
 - Seleção única de página inicial na lista de páginas, guardada nas definições do projeto sem alterar slugs; a publicação inclui a home em `/`, preserva os URLs existentes e impede apagar a página inicial pelo painel sem escolher outra.
 
 - O construtor inclui a secção Vídeo, com galeria, URL direta, YouTube e Vimeo, autoplay configurável, repetição, som e controlos acessíveis; o conteúdo é preservado na prévia e no HTML publicado.

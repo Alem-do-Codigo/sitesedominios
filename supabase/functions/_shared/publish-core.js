@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { EdgeError } from './errors.js';
+import { SiteGenerationError } from '../../../src/utils/siteGenerator.js';
 
 const FILE_LIMIT = 500;
 const FILE_SIZE_LIMIT = 25 * 1024 * 1024;
@@ -60,6 +61,9 @@ export async function publishProject({ projectId, actorId = null, trigger = 'man
       await deps.db.failDeployment(attempt.id, safe.code, safe.message);
       throw safe;
     }
+  } catch (error) {
+    if (error instanceof SiteGenerationError) throw new EdgeError('invalid_site', error.message);
+    throw error;
   } finally {
     await deps.db.releaseLock(projectId, lockId);
   }
